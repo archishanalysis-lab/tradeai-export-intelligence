@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "nodemon server.js",
     "start": "node server.js",
+    "test:webhook": "node scripts/testRazorpayWebhook.js",
     "seed": "node seeders/seed.js",
     "seed:demo": "node seeders/seed.js",
     "seed:master": "node scripts/seedMasterData.js",
