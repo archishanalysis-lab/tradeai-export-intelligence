@@ -825,7 +825,23 @@ if (registerForm) {
     try {
       setSubmitState(registerForm, true);
 
-      const userData = await apiRequest("/auth/register", {
+      const query = new URLSearchParams(window.location.search);
+      const signupParams = new URLSearchParams();
+      for (const key of ["plan", "source", "country", "product"]) {
+        const value = query.get(key);
+        if (value) signupParams.set(key, value);
+      }
+
+      // The registration validator only keeps the existing JSON fields.
+      const registerPath = signupParams.toString()
+        ? `/auth/register?${signupParams}`
+        : "/auth/register";
+      const getLegacyAttribution = (id, key, maxLength) => {
+        const value = document.getElementById(id)?.value || "";
+        return signupParams.has(key) ? value.trim().slice(0, maxLength) : value;
+      };
+
+      const userData = await apiRequest(registerPath, {
         method: "POST",
         body: JSON.stringify({
           name,
@@ -833,16 +849,21 @@ if (registerForm) {
           company,
           role,
           password,
-          signupSource: document.getElementById("signupSource")?.value || "",
+          signupSource: getLegacyAttribution("signupSource", "source", 120),
           signupIntent: document.getElementById("signupIntent")?.value || "",
-          interestCountry: document.getElementById("selectedCountry")?.value || "",
-          interestProduct: document.getElementById("selectedProduct")?.value || "",
+          interestCountry: getLegacyAttribution("selectedCountry", "country", 80),
+          interestProduct: getLegacyAttribution("selectedProduct", "product", 180),
         }),
       });
 
       loginUser(userData);
-      storage.set(PRIVACY_PENDING_KEY, "true");
       setFormMessage(registerForm, "Registration successful. Redirecting...", "success");
+      if (signupParams.get("plan")?.trim().toLowerCase() === "single_basic_report") {
+        window.location.href = getPagePath("pricing.html");
+        return;
+      }
+
+      storage.set(PRIVACY_PENDING_KEY, "true");
       window.location.href = getPagePath("privacy-policy.html?from=register");
     } catch (error) {
       clearSession();

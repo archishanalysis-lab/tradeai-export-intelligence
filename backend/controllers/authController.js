@@ -171,6 +171,15 @@ const registerUser = async (req, res, next) => {
             throw new Error("User already exists");
         }
 
+        const signupContext = {};
+        for (const key of ["plan", "source", "country", "product"]) {
+            const value = req.query?.[key];
+            if (typeof value !== "string") continue;
+
+            const cleaned = value.replace(/[^A-Za-z0-9_ -]/g, "").trim().slice(0, 60).trimEnd();
+            if (cleaned) signupContext[key] = cleaned;
+        }
+
         const orgSlug = `${slugify(company || name)}-${Date.now().toString(36)}`;
         const organization = await Organization.create({
             name: company || `${name}'s Company`,
@@ -187,6 +196,9 @@ const registerUser = async (req, res, next) => {
             organizationId: organization._id,
             plan: "free",
             subscriptionStatus: "inactive",
+            ...(Object.keys(signupContext).length && {
+                signupContext: { ...signupContext, capturedAt: new Date() },
+            }),
             signupSource,
             signupIntent,
             interestCountry,

@@ -1,6 +1,17 @@
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 
+const signupContextSchema = new mongoose.Schema(
+    {
+        plan: { type: String, trim: true, lowercase: true, maxlength: 60 },
+        source: { type: String, trim: true, maxlength: 60 },
+        country: { type: String, trim: true, lowercase: true, maxlength: 60, match: /^[a-z0-9_ -]+$/ },
+        product: { type: String, trim: true, maxlength: 60 },
+        capturedAt: { type: Date },
+    },
+    { _id: false },
+);
+
 const userSchema = new mongoose.Schema(
     {
         name: {
@@ -58,6 +69,7 @@ const userSchema = new mongoose.Schema(
             enum: ["active", "inactive", "trial", "cancelled"],
             default: "inactive",
         },
+        signupContext: { type: signupContextSchema },
         signupSource: {
             type: String,
             trim: true,
