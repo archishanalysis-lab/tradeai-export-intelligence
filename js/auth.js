@@ -2,17 +2,27 @@
    TRADEAI AUTH SYSTEM
 ========================================================= */
 
-const PRODUCTION_BACKEND_URL = "https://tradeai-export-intelligence-1.onrender.com";
+// OWNS: cookie-backed session UI state, login redirect, session expiry handling
+// OVERLAPS WITH: authGuard.js (token parsing), access-control.js (dashboard path logic)
+// FUTURE: consolidate shared logic into js/state/authState.js
+
 const normalizeBackendBaseUrl = (url) => {
   const cleanUrl = String(url || "").replace(/\/$/, "");
   return cleanUrl.endsWith("/api") ? cleanUrl.slice(0, -4) : cleanUrl;
 };
+const authHostname = String(window.location.hostname || "").toLowerCase();
+const authConfiguredBaseUrl = window.TradeAI?.config?.API_BASE_URL || window.TRADEAI_API_URL;
+const localAuthBackendUrl = authHostname === "127.0.0.1"
+  ? "http://127.0.0.1:5000"
+  : "http://localhost:5000";
 const backendBaseUrl = normalizeBackendBaseUrl(
   window.TradeAI?.config?.API_BASE_URL ||
-    window.TRADEAI_BACKEND_URL ||
     window.TRADEAI_API_URL ||
-    PRODUCTION_BACKEND_URL,
+    (authHostname === "localhost" || authHostname === "127.0.0.1" ? localAuthBackendUrl : authConfiguredBaseUrl),
 );
+if (!backendBaseUrl) {
+  throw new Error("TradeAI API configuration must load before auth.js in production.");
+}
 const API_BASE_URL = window.TradeAI?.config?.API_URL || `${backendBaseUrl}/api`;
 const AUTH_BACKEND_UNAVAILABLE_MESSAGE =
   "Server is temporarily unavailable. Please try again.";
@@ -26,6 +36,7 @@ const AUTH_KEY = "tradeai_logged_in";
 const USER_KEY = "tradeai_user";
 const TOKEN_KEY = "tradeai_token";
 const TOKEN_EXPIRY_KEY = "tradeai_token_expiry";
+const CSRF_KEY = "tradeai_csrf_token";
 const PRIVACY_PENDING_KEY = "tradeai_privacy_pending";
 const authState = window.TradeAI?.state?.auth;
 const storage = window.TradeAI?.storage || {
@@ -100,7 +111,7 @@ function showAuthConnectingNotice() {
   if (now - authHealthNoticeAt < 10000) return;
 
   authHealthNoticeAt = now;
-  showToast("Connecting to TradeAI server...");
+  window.TradeAI?.toast?.("Connecting to TradeAI server...");
 }
 
 async function ensureAuthBackendReady() {
@@ -213,13 +224,7 @@ function isLoggedIn() {
     return authState.isLoggedIn();
   }
 
-  const token = getToken();
-
-  return (
-    storage.get(AUTH_KEY) === "true" &&
-    Boolean(token) &&
-    !isTokenExpired(token)
-  );
+  return storage.get(AUTH_KEY) === "true" && Boolean(getUser());
 }
 
 function getToken() {
@@ -227,36 +232,7 @@ function getToken() {
     return authState.getToken();
   }
 
-  return storage.get(TOKEN_KEY);
-}
-
-function decodeJwtPayload(token) {
-  try {
-    const payload = token.split(".")[1];
-    const normalizedPayload = payload.replace(/-/g, "+").replace(/_/g, "/");
-    const decodedPayload = window.atob(normalizedPayload);
-
-    return JSON.parse(
-      decodeURIComponent(
-        decodedPayload
-          .split("")
-          .map((character) => `%${`00${character.charCodeAt(0).toString(16)}`.slice(-2)}`)
-          .join(""),
-      ),
-    );
-  } catch (error) {
-    return null;
-  }
-}
-
-function isTokenExpired(token) {
-  const payload = decodeJwtPayload(token);
-
-  if (!payload?.exp) {
-    return false;
-  }
-
-  return payload.exp * 1000 <= Date.now();
+  return "";
 }
 
 function saveUser(userData) {
@@ -277,7 +253,11 @@ function loginUser(userData) {
   }
 
   storage.set(AUTH_KEY, "true");
-  storage.set(TOKEN_KEY, userData.token);
+  storage.remove(TOKEN_KEY);
+  storage.remove(TOKEN_EXPIRY_KEY);
+  if (userData.csrfToken) {
+    storage.set(CSRF_KEY, userData.csrfToken);
+  }
   saveUser({
     id: userData._id || userData.id,
     name: userData.name,
@@ -298,6 +278,7 @@ function clearSession() {
   storage.remove(USER_KEY);
   storage.remove(TOKEN_KEY);
   storage.remove(TOKEN_EXPIRY_KEY);
+  storage.remove(CSRF_KEY);
 }
 
 function getLoginPath() {
@@ -330,7 +311,16 @@ function getDashboardPath(role) {
   return getPagePath(DASHBOARD_PATHS[role] || DASHBOARD_PATHS.explorer);
 }
 
-function logoutUser() {
+async function logoutUser() {
+  try {
+    await apiRequest("/auth/logout", {
+      method: "POST",
+      skipHealthCheck: true,
+    });
+  } catch (error) {
+    // Browser state is still cleared if the backend is temporarily unavailable.
+  }
+
   clearSession();
   window.location.href = getLoginPath();
 }
@@ -462,6 +452,7 @@ function clearFieldError(input) {
 
 async function apiRequest(path, options = {}) {
   let response;
+  const method = options.method || "GET";
 
   try {
     if (options.skipHealthCheck !== true) {
@@ -472,6 +463,7 @@ async function apiRequest(path, options = {}) {
       credentials: "include",
       headers: {
         "Content-Type": "application/json",
+        ...(window.TradeAI?.getCsrfHeader?.(method) || {}),
         ...options.headers,
       },
       ...options,
@@ -513,6 +505,21 @@ function getLoginReasonMessage(reason) {
   return messages[reason] || "";
 }
 
+function clearAuthReasonParam() {
+  if (!authPages.includes(currentPage) || !window.history?.replaceState) {
+    return;
+  }
+
+  const url = new URL(window.location.href);
+
+  if (!url.searchParams.has("reason")) {
+    return;
+  }
+
+  url.searchParams.delete("reason");
+  window.history.replaceState(window.history.state, document.title, `${url.pathname}${url.search}${url.hash}`);
+}
+
 function setSubmitState(form, isSubmitting) {
   const button = form.querySelector('button[type="submit"]');
 
@@ -532,8 +539,11 @@ function getFormMessageElement(form) {
   if (!message) {
     message = document.createElement("div");
     message.className = "form-message";
+    message.id = `${form.id || "authForm"}Message`;
     message.setAttribute("role", "alert");
-    message.setAttribute("aria-live", "polite");
+    message.setAttribute("aria-live", "assertive");
+    message.setAttribute("tabindex", "-1");
+    form.setAttribute("aria-describedby", message.id);
 
     const submitButton = form.querySelector('button[type="submit"]');
     form.insertBefore(message, submitButton || null);
@@ -542,13 +552,17 @@ function getFormMessageElement(form) {
   return message;
 }
 
-function setFormMessage(form, message, type = "error") {
+function setFormMessage(form, message, type = "error", shouldFocus = false) {
   if (!form) return;
 
   const messageElement = getFormMessageElement(form);
   messageElement.textContent = message;
   messageElement.className = `form-message form-message-${type}`;
   messageElement.hidden = false;
+
+  if (shouldFocus) {
+    messageElement.focus({ preventScroll: false });
+  }
 }
 
 function clearFormMessage(form) {
@@ -567,19 +581,21 @@ function renderAuthRedirectReason() {
 
   const reason = new URLSearchParams(window.location.search).get("reason");
   const message = getLoginReasonMessage(reason);
+  const form = getAuthPageForm();
 
   if (!message) {
+    clearFormMessage(form);
     return;
   }
 
-  const form = getAuthPageForm();
-
   if (form) {
     setFormMessage(form, message, "error");
+    clearAuthReasonParam();
     return;
   }
 
   window.TradeAI?.toast?.(message, "error");
+  clearAuthReasonParam();
 }
 
 function getAuthPageForm() {
@@ -722,7 +738,7 @@ if (loginForm) {
     clearFieldError(passwordInput);
 
     if (!email || !password) {
-      setFormMessage(loginForm, "Please fill all fields.");
+      setFormMessage(loginForm, "Please fill all fields.", "error", true);
       return;
     }
 
@@ -741,10 +757,11 @@ if (loginForm) {
 
       loginUser(userData);
       setFormMessage(loginForm, "Login successful. Redirecting...", "success");
+      clearAuthReasonParam();
       window.location.href = getDashboardPath(userData.role);
     } catch (error) {
       clearSession();
-      setFormMessage(loginForm, getAuthFriendlyError(error));
+      setFormMessage(loginForm, getAuthFriendlyError(error), "error", true);
     } finally {
       setSubmitState(loginForm, false);
     }
@@ -844,12 +861,9 @@ syncLogoutVisibility();
 window.addEventListener("DOMContentLoaded", syncLogoutVisibility);
 window.addEventListener("tradeai:auth-change", syncLogoutVisibility);
 
-if (storage.get(AUTH_KEY) === "true" && getToken() && isTokenExpired(getToken())) {
-  clearSession();
-}
-
 renderSignedInAuthPanel();
 renderAuthRedirectReason();
+window.addEventListener("pageshow", renderAuthRedirectReason);
 window.addEventListener("tradeai:language-change", renderSignedInAuthPanel);
 
 if (protectedPages.includes(currentPage) && !isLoggedIn()) {
@@ -941,7 +955,7 @@ window.TradeAI = {
     clearSession,
     requireAuth,
     getDashboardPath,
-    isTokenExpired,
+    isTokenExpired: () => false,
     verifyServerSession,
     applyRoleVisibility,
   },

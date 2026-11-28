@@ -5,6 +5,13 @@ import {
     countryComplianceRules,
 } from "../data/countryComplianceRules.js";
 import { focusCountryNames, getCuratedGuidance } from "../data/focusCountryGuidance.js";
+import AuditLog from "../models/AuditLog.js";
+import ComplianceAnswer from "../models/ComplianceAnswer.js";
+import ComplianceAlert from "../models/ComplianceAlert.js";
+import ComplianceWatch from "../models/ComplianceWatch.js";
+import { buildComplianceAnswer, extractSignals } from "../services/complianceAnswerService.js";
+import { createComplianceWatch, evaluateCompliance } from "../services/regulatoryComplianceService.js";
+import { consumeUsageLimit } from "../services/usageLimitService.js";
 
 const normalize = (value = "") => String(value || "").trim().toLowerCase();
 
@@ -170,4 +177,188 @@ const getFocusCountryGuidance = (req, res) => {
     });
 };
 
-export { getCountryComplianceRules, getDocumentChecklist, getFocusCountryGuidance };
+const recordComplianceAudit = async (req, metadata = {}) => {
+    try {
+        await AuditLog.create({
+            organizationId: req.user?.organizationId,
+            user: req.user?._id,
+            actorRole: req.user?.role || "",
+            action: "compliance.answer",
+            entityType: "compliance-answer",
+            entityId: metadata.answerId || "",
+            status: metadata.status || "completed",
+            metadata,
+            ipAddress: req.ip || "",
+            userAgent: req.get?.("user-agent") || "",
+        });
+    } catch {
+        // Audit-write failure must not hide a generated compliance answer.
+    }
+};
+
+const answerComplianceQuestion = async (req, res, next) => {
+    try {
+        const usage = await consumeUsageLimit(req, "copilot");
+        const signals = extractSignals(req.body);
+        const answer = await buildComplianceAnswer(req.body);
+
+        const saved = await ComplianceAnswer.create({
+            organizationId: req.user?.organizationId,
+            userId: req.user._id,
+            question: signals.question,
+            interpretedQuestion: answer.interpretedQuestion,
+            intent: signals.intent,
+            originCountry: answer.applicableCountryPair?.origin || "",
+            destinationCountry: answer.applicableCountryPair?.destination || "",
+            hsCode: signals.hsCode || answer.productHsCandidates?.[0]?.hsCode || "",
+            productName: signals.productName,
+            answer,
+            sources: answer.sources || [],
+            confidence: answer.confidence || "low",
+            warnings: answer.risks || [],
+            usage,
+            modelProvider: answer.modelProvider || "deterministic",
+            status: answer.confidence === "low" ? "partial" : "completed",
+        });
+
+        await recordComplianceAudit(req, {
+            answerId: String(saved._id),
+            status: saved.status,
+            intent: signals.intent,
+            hsCode: saved.hsCode,
+            originCountry: saved.originCountry,
+            destinationCountry: saved.destinationCountry,
+            confidence: saved.confidence,
+            sourceCount: saved.sources?.length || 0,
+            usage,
+        });
+
+        res.status(201).json({
+            success: true,
+            answerId: saved._id,
+            usage,
+            ...answer,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const getMyComplianceAnswers = async (req, res, next) => {
+    try {
+        const limit = Math.min(Number(req.query.limit) || 20, 50);
+        const answers = await ComplianceAnswer.find({
+            userId: req.user._id,
+            organizationId: req.user.organizationId,
+        })
+            .select("_id question interpretedQuestion intent originCountry destinationCountry hsCode productName confidence status modelProvider createdAt")
+            .sort({ createdAt: -1 })
+            .limit(limit)
+            .lean();
+
+        res.json({ success: true, answers, count: answers.length });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const getMyComplianceAnswerById = async (req, res, next) => {
+    try {
+        const answer = await ComplianceAnswer.findOne({
+            _id: req.params.id,
+            userId: req.user._id,
+            organizationId: req.user.organizationId,
+        }).lean();
+
+        if (!answer) {
+            return res.status(404).json({ success: false, message: "Compliance answer not found." });
+        }
+
+        return res.json({ success: true, answer });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+const checkRegulatoryCompliance = async (req, res, next) => {
+    try {
+        const payload = req.method === "GET" ? req.query : req.body;
+        const result = await evaluateCompliance(payload);
+
+        await AuditLog.create({
+            organizationId: req.user?.organizationId,
+            user: req.user?._id,
+            actorRole: req.user?.role || "",
+            action: "compliance.regulatory_check",
+            entityType: "regulatory-compliance",
+            status: result.policyStatus,
+            metadata: {
+                hsCode: result.input.hsCode,
+                origin: result.input.origin,
+                destination: result.input.destination,
+                direction: result.input.direction,
+                matchedCount: result.applicableRestrictions.length,
+                warningCount: result.warnings.length,
+            },
+            ipAddress: req.ip || "",
+            userAgent: req.get?.("user-agent") || "",
+        }).catch(() => null);
+
+        res.json(result);
+    } catch (error) {
+        next(error);
+    }
+};
+
+const saveComplianceWatch = async (req, res, next) => {
+    try {
+        const watch = await createComplianceWatch(req, req.body);
+        res.status(201).json({ success: true, watch });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const getMyComplianceWatches = async (req, res, next) => {
+    try {
+        const watches = await ComplianceWatch.find({
+            userId: req.user._id,
+            organizationId: req.user.organizationId,
+            isActive: true,
+        })
+            .sort({ updatedAt: -1 })
+            .limit(100)
+            .lean();
+        res.json({ success: true, watches, count: watches.length });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const getMyComplianceAlerts = async (req, res, next) => {
+    try {
+        const alerts = await ComplianceAlert.find({
+            userId: req.user._id,
+            organizationId: req.user.organizationId,
+        })
+            .sort({ detectedAt: -1 })
+            .limit(Math.min(Number(req.query.limit) || 50, 100))
+            .lean();
+        res.json({ success: true, alerts, count: alerts.length });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export {
+    answerComplianceQuestion,
+    checkRegulatoryCompliance,
+    getCountryComplianceRules,
+    getDocumentChecklist,
+    getFocusCountryGuidance,
+    getMyComplianceAlerts,
+    getMyComplianceAnswerById,
+    getMyComplianceAnswers,
+    getMyComplianceWatches,
+    saveComplianceWatch,
+};

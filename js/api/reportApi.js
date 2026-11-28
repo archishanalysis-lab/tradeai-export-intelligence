@@ -10,8 +10,10 @@
       });
     },
     createOpportunity(payload) {
+      const idempotencyKey = String(payload.requestId || payload.idempotencyKey || "").trim();
       return TradeAI.request("/reports/opportunity", {
         method: "POST",
+        headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
         body: JSON.stringify(payload),
       });
     },
@@ -40,7 +42,6 @@
     },
     async downloadMyReport(id) {
       const apiUrl = TradeAI.config?.API_URL || TradeAI.API_BASE_URL;
-      const token = TradeAI.auth?.getToken?.();
 
       if (TradeAI.ensureBackendReady) {
         await TradeAI.ensureBackendReady();
@@ -48,9 +49,6 @@
 
       const response = await fetch(`${apiUrl}/reports/my-reports/${encodeURIComponent(id)}/export`, {
         credentials: "include",
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
       });
 
       if (response.status === 401 && TradeAI.redirectToLogin) {
@@ -72,7 +70,6 @@
     },
     async downloadCsv(params = {}) {
       const apiUrl = TradeAI.config?.API_URL || TradeAI.API_BASE_URL;
-      const token = TradeAI.auth?.getToken?.();
       const query = new URLSearchParams();
 
       Object.entries(params).forEach(([key, value]) => {
@@ -87,9 +84,6 @@
 
       const response = await fetch(`${apiUrl}/reports/export/csv?${query.toString()}`, {
         credentials: "include",
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
       });
 
       if (response.status === 401 && TradeAI.redirectToLogin) {

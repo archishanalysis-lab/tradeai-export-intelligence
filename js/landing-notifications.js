@@ -86,18 +86,15 @@
   }
 
   async function buildBillingReminder() {
-    const token = auth?.getToken?.() || storage?.get?.("tradeai_token");
-
     const apiUrl = window.TradeAI?.config?.API_URL || window.TradeAI?.API_BASE_URL;
 
-    if (!isLoggedIn() || !token || !apiUrl) {
+    if (!isLoggedIn() || !apiUrl) {
       return null;
     }
 
     try {
       const response = await fetch(`${apiUrl}/billing/status`, {
         credentials: "include",
-        headers: { Authorization: `Bearer ${token}` },
       });
 
       if (!response.ok) {

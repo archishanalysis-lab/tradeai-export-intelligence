@@ -72,6 +72,14 @@ const paymentSchema = new mongoose.Schema(
         paidAt: {
             type: Date,
         },
+        webhookEvents: [
+            {
+                eventId: { type: String, trim: true, default: "" },
+                event: { type: String, trim: true, default: "" },
+                status: { type: String, trim: true, default: "" },
+                processedAt: { type: Date, default: Date.now },
+            },
+        ],
     },
     {
         timestamps: true,

@@ -6,10 +6,12 @@ import mongoose from "mongoose";
 import path from "path";
 import { fileURLToPath } from "url";
 
+import { validateEnv } from "./config/env.js";
 import connectDB from "./config/db.js";
 import { errorHandler, notFound } from "./middleware/errorMiddleware.js";
-import { apiRateLimit, sanitizeRequest, securityHeaders } from "./middleware/securityMiddleware.js";
-import { shouldServeLocalUploads, warnIfCloudinaryMissingInProduction } from "./services/uploadService.js";
+import { apiRateLimit, csrfProtection, sanitizeRequest, securityHeaders } from "./middleware/securityMiddleware.js";
+import { warnIfCloudinaryMissingInProduction } from "./services/uploadService.js";
+import { getComtradeOperationalStatus } from "./services/comtradeOperationalStatus.js";
 
 /* ROUTES */
 
@@ -25,8 +27,10 @@ import copilotRoutes from "./routes/copilot.js";
 import dealRoutes from "./routes/dealRoutes.js";
 import guideRoutes from "./routes/guideRoutes.js";
 import inquiryRoutes from "./routes/inquiryRoutes.js";
+import integrationRoutes from "./routes/integrationRoutes.js";
 import marketplaceIntroRoutes from "./routes/marketplaceIntroRoutes.js";
 import marketplaceRoutes from "./routes/marketplaceRoutes.js";
+import masterDataRoutes from "./routes/masterDataRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
 import productRoutes from "./routes/productRoutes.js";
 import recommendationRoutes from "./routes/recommendationRoutes.js";
@@ -43,6 +47,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 dotenv.config({ path: path.join(__dirname, ".env") });
+validateEnv();
 
 const app = express();
 
@@ -63,15 +68,21 @@ const configuredOrigins = (process.env.FRONTEND_URL || "")
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
-const defaultFrontendOrigins = [
+const localFrontendOrigins = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
     "http://localhost:5500",
     "http://127.0.0.1:5500",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+];
+const productionFrontendOrigins = [
     "https://tradeai-export-intelligence.vercel.app",
 ];
+const defaultFrontendOrigins =
+    process.env.NODE_ENV === "production"
+        ? productionFrontendOrigins
+        : [...localFrontendOrigins, ...productionFrontendOrigins];
 const allowedOrigins = Array.from(new Set([...defaultFrontendOrigins, ...configuredOrigins]));
 
 // CORS is credentials-enabled, so only exact trusted origins are allowed.
@@ -98,6 +109,7 @@ app.use(morgan("dev"));
 app.use(securityHeaders);
 app.use(apiRateLimit());
 app.use(sanitizeRequest);
+app.use(csrfProtection);
 
 /* MAIN ROUTE */
 
@@ -107,6 +119,7 @@ app.get("/", (req, res) => {
 
 app.get("/health", (req, res) => {
     const databaseState = mongoose.connection.readyState === 1 ? "connected" : "not_connected";
+    const comtradeStatus = getComtradeOperationalStatus();
 
     res.set("Cache-Control", "no-store");
     res.json({
@@ -117,12 +130,17 @@ app.get("/health", (req, res) => {
         database: databaseState,
         integrations: {
             comtradeConfigured: Boolean(process.env.COMTRADE_API_KEY || process.env.COMTRADE_PRIMARY_KEY),
+            comtradeOperational: comtradeStatus.operational,
+            comtradeLastChecked: comtradeStatus.lastChecked,
+            comtradeLastStatus: comtradeStatus.lastStatus,
+            comtradeLastErrorCategory: comtradeStatus.lastErrorCategory,
         },
     });
 });
 
 app.get("/api/health", (req, res) => {
     const databaseState = mongoose.connection.readyState === 1 ? "connected" : "not_connected";
+    const comtradeStatus = getComtradeOperationalStatus();
 
     res.set("Cache-Control", "no-store");
     res.json({
@@ -133,6 +151,10 @@ app.get("/api/health", (req, res) => {
         database: databaseState,
         integrations: {
             comtradeConfigured: Boolean(process.env.COMTRADE_API_KEY || process.env.COMTRADE_PRIMARY_KEY),
+            comtradeOperational: comtradeStatus.operational,
+            comtradeLastChecked: comtradeStatus.lastChecked,
+            comtradeLastStatus: comtradeStatus.lastStatus,
+            comtradeLastErrorCategory: comtradeStatus.lastErrorCategory,
         },
     });
 });
@@ -152,8 +174,10 @@ app.use("/api/products", productRoutes);
 app.use("/api/recommendations", recommendationRoutes);
 app.use("/api/preferences", userPreferenceRoutes);
 app.use("/api/inquiries", inquiryRoutes);
+app.use("/api/integrations", integrationRoutes);
 app.use("/api/marketplace-intros", marketplaceIntroRoutes);
 app.use("/api/marketplace", marketplaceRoutes);
+app.use("/api/master", masterDataRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/report-requests", reportRequestRoutes);
 app.use("/api/reports", reportRoutes);
@@ -163,10 +187,6 @@ app.use("/api/trade-data", tradeDataRoutes);
 app.use("/api/trade-news", tradeNewsRoutes);
 app.use("/api/copilot", copilotRoutes);
 app.use("/api/uploads", uploadRoutes);
-
-if (shouldServeLocalUploads()) {
-    app.use("/uploads", express.static("uploads"));
-}
 
 app.use(notFound);
 

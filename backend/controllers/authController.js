@@ -4,8 +4,16 @@ import Organization from "../models/Organization.js";
 import Subscription from "../models/Subscription.js";
 import User from "../models/User.js";
 import { sendEmail } from "../services/emailService.js";
+import crypto from "crypto";
+import { CSRF_COOKIE_NAME } from "../middleware/securityMiddleware.js";
 
 const PUBLIC_REGISTRATION_ROLES = ["explorer", "exporter", "importer", "consultant", "sme"];
+const DEFAULT_PUBLIC_ROLE = "explorer";
+
+const normalizePublicRegistrationRole = (role) => {
+    const normalizedRole = typeof role === "string" ? role.trim().toLowerCase() : "";
+    return PUBLIC_REGISTRATION_ROLES.includes(normalizedRole) ? normalizedRole : DEFAULT_PUBLIC_ROLE;
+};
 
 const slugify = (value = "") =>
     value
@@ -64,19 +72,34 @@ const buildSafeUser = (user) => ({
     subscriptionStatus: user.subscriptionStatus || "inactive",
 });
 
-const buildUserResponse = (user) => ({
-    ...buildSafeUser(user),
-    token: generateToken(user),
+const buildUserResponse = (user) => buildSafeUser(user);
+
+const getCookieOptions = ({ httpOnly = true } = {}) => ({
+    httpOnly,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    maxAge: 30 * 24 * 60 * 60 * 1000,
+    path: "/",
 });
 
 const setAuthCookie = (res, token) => {
-    res.cookie("tradeai_token", token, {
-        httpOnly: true,
+    const csrfToken = crypto.randomBytes(32).toString("hex");
+
+    res.cookie("tradeai_token", token, getCookieOptions());
+    res.cookie(CSRF_COOKIE_NAME, csrfToken, getCookieOptions({ httpOnly: false }));
+
+    return csrfToken;
+};
+
+const clearAuthCookies = (res) => {
+    const clearOptions = {
         secure: process.env.NODE_ENV === "production",
         sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-        maxAge: 30 * 24 * 60 * 60 * 1000,
         path: "/",
-    });
+    };
+
+    res.clearCookie("tradeai_token", { ...clearOptions, httpOnly: true });
+    res.clearCookie(CSRF_COOKIE_NAME, { ...clearOptions, httpOnly: false });
 };
 
 const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
@@ -120,15 +143,11 @@ const registerUser = async (req, res, next) => {
             interestCountry = "",
             interestProduct = "",
         } = req.body;
+        const publicRole = normalizePublicRegistrationRole(role);
 
-        if (!name || !email || !password || !role) {
+        if (!name || !email || !password) {
             res.status(400);
-            throw new Error("Name, email, account type and password are required");
-        }
-
-        if (!PUBLIC_REGISTRATION_ROLES.includes(role)) {
-            res.status(400);
-            throw new Error("Please choose a valid account type");
+            throw new Error("Name, email and password are required");
         }
 
         if (!isValidEmail(email)) {
@@ -164,7 +183,7 @@ const registerUser = async (req, res, next) => {
             email,
             company,
             password,
-            role,
+            role: publicRole,
             organizationId: organization._id,
             plan: "free",
             subscriptionStatus: "inactive",
@@ -181,7 +200,7 @@ const registerUser = async (req, res, next) => {
             CompanyProfile.create({
                 organizationId: organization._id,
                 owner: user._id,
-                roleType: role,
+                roleType: publicRole,
                 companyName: company || "",
                 contactPerson: name,
                 profileCompletion: company ? 20 : 10,
@@ -194,9 +213,8 @@ const registerUser = async (req, res, next) => {
             }),
         ]);
 
-        const responseBody = buildUserResponse(user);
-        setAuthCookie(res, responseBody.token);
-        res.status(201).json(responseBody);
+        const csrfToken = setAuthCookie(res, generateToken(user));
+        res.status(201).json({ ...buildUserResponse(user), csrfToken });
     } catch (error) {
         next(error);
     }
@@ -225,9 +243,8 @@ const loginUser = async (req, res, next) => {
 
         if (user && (await user.matchPassword(password))) {
             const upgradedUser = await ensureUserWorkspace(user);
-            const responseBody = buildUserResponse(upgradedUser);
-            setAuthCookie(res, responseBody.token);
-            res.json(responseBody);
+            const csrfToken = setAuthCookie(res, generateToken(upgradedUser));
+            res.json({ ...buildUserResponse(upgradedUser), csrfToken });
             return;
         }
 
@@ -265,4 +282,9 @@ const getMe = async (req, res) => {
     res.json(buildSafeUser(req.user));
 };
 
-export { getMe, loginUser, registerUser, requestPasswordReset };
+const logoutUser = (req, res) => {
+    clearAuthCookies(res);
+    res.json({ success: true });
+};
+
+export { getMe, loginUser, logoutUser, registerUser, requestPasswordReset };

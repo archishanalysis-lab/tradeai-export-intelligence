@@ -2,10 +2,9 @@
   const form = document.getElementById("hsDirectoryForm");
   const results = document.getElementById("hsDirectoryResults");
   const status = document.getElementById("hsDirectoryStatus");
-  const categorySelect = document.getElementById("hsDirectoryCategory");
   const submitButton = document.getElementById("hsDirectorySubmit");
 
-  if (!form || !results || !window.TradeAI?.api?.trade) return;
+  if (!form || !results || !window.TradeAI?.request) return;
 
   function escapeHtml(value) {
     return String(value ?? "")
@@ -17,92 +16,125 @@
   }
 
   function setLoading(isLoading) {
-    if (submitButton) {
-      submitButton.disabled = isLoading;
-      submitButton.innerHTML = isLoading
-        ? '<i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> Searching...'
-        : '<i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Search directory';
-    }
+    if (!submitButton) return;
+    submitButton.disabled = isLoading;
+    submitButton.innerHTML = isLoading
+      ? '<i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> Searching...'
+      : '<i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Search directory';
+  }
+
+  function getValue(id) {
+    return document.getElementById(id)?.value?.trim() || "";
   }
 
   function collectFilters() {
     return {
-      search: document.getElementById("hsDirectorySearch")?.value,
-      country: document.getElementById("hsDirectoryCountry")?.value,
-      category: document.getElementById("hsDirectoryCategory")?.value,
-      exportImportType: document.getElementById("hsDirectoryType")?.value,
-      riskLevel: document.getElementById("hsDirectoryRisk")?.value,
+      q: getValue("hsDirectorySearch"),
+      hsVersion: getValue("hsDirectoryVersion"),
+      jurisdiction: getValue("hsDirectoryJurisdiction"),
+      material: getValue("hsDirectoryMaterial"),
+      function: getValue("hsDirectoryFunction"),
+      endUse: getValue("hsDirectoryEndUse"),
+      limit: "12",
     };
   }
 
-  function renderCategories(categories = []) {
-    if (!categorySelect || categorySelect.dataset.loaded === "true") return;
-
-    categorySelect.innerHTML =
-      '<option value="">All categories</option>' +
-      categories
-        .map((category) => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`)
-        .join("");
-    categorySelect.dataset.loaded = "true";
+  function toQuery(params = {}) {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value) query.set(key, value);
+    });
+    return query.toString();
   }
 
-  function renderEmpty() {
+  function formatDate(value) {
+    if (!value) return "-";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? String(value) : date.toISOString().slice(0, 10);
+  }
+
+  function renderEmpty(message = "No HS code candidates found.") {
     results.innerHTML = `
       <article class="activity-card">
-        <h4>No HS code examples found</h4>
-        <p>Try a broader product term, remove a filter, or search one of the starter products.</p>
+        <h4>${escapeHtml(message)}</h4>
+        <p>Try a broader product term, remove jurisdiction filters, or search by 2-, 4- or 6-digit HS prefix.</p>
       </article>
     `;
   }
 
-  function renderItems(items = []) {
+  function renderClarifications(questions = []) {
+    if (!questions.length) return "";
+    return `
+      <article class="activity-card">
+        <h4>Clarification needed</h4>
+        <ul>${questions.map((question) => `<li>${escapeHtml(question)}</li>`).join("")}</ul>
+      </article>
+    `;
+  }
+
+  function renderItems(items = [], classification = null) {
     if (!items.length) {
-      renderEmpty();
+      renderEmpty(classification?.status === "no_match" ? "No HS candidate found in TradeAI master data." : "No HS code candidates found.");
       return;
     }
 
-    results.innerHTML = items
-      .map((item) => `
-        <article class="activity-card">
-          <div class="copilot-answer-header">
-            <div>
-              <span class="status-badge status-pending">${escapeHtml(String(item.dataType || "sample").toUpperCase())}</span>
-              <h4>${escapeHtml(item.productName)} - HS ${escapeHtml(item.hsCode)}</h4>
-              <p class="table-subtext">${escapeHtml(item.productCategory)} | ${escapeHtml(item.exportImportType)} | ${escapeHtml(item.riskLevel)} risk</p>
+    const candidateCards = items
+      .map((item) => {
+        const deprecated = item.status === "deprecated";
+        return `
+          <article class="activity-card">
+            <div class="copilot-answer-header">
+              <div>
+                <span class="status-badge ${deprecated ? "status-rejected" : "status-active"}">${escapeHtml(String(item.status || "active").toUpperCase())}</span>
+                <h4>HS ${escapeHtml(item.hsCode)} - ${escapeHtml(item.shortName || item.description || "HS record")}</h4>
+                <p class="table-subtext">${escapeHtml(item.hsVersion || "HS")} | ${escapeHtml(item.jurisdiction || "INTL")} | ${escapeHtml(item.codeType || "international-hs")} | ${escapeHtml(item.level || "")}-digit</p>
+              </div>
             </div>
-          </div>
-          <p>${escapeHtml(item.description)}</p>
-          <p><strong>Common use:</strong> ${escapeHtml(item.commonUse)}</p>
-          <p><strong>Focus countries:</strong> ${escapeHtml((item.commonCountries || []).join(", "))}</p>
-          <p><strong>Classification notes:</strong> ${escapeHtml(item.notes)}</p>
-          <p class="table-subtext">Last updated: ${escapeHtml(item.lastUpdated)}. Verify final HS classification with a CHA/customs expert.</p>
-        </article>
-      `)
+            <p>${escapeHtml(item.description || "")}</p>
+            <p><strong>Category:</strong> ${escapeHtml(item.productCategory || "-")}</p>
+            <p><strong>Confidence:</strong> ${escapeHtml(item.confidence ?? "-")}%</p>
+            <p><strong>Source:</strong> ${escapeHtml(item.sourceLabel || item.sourceId || "-")}</p>
+            <p class="table-subtext">Effective ${escapeHtml(formatDate(item.effectiveFrom))} to ${escapeHtml(formatDate(item.effectiveTo) || "current")} | Last verified ${escapeHtml(formatDate(item.lastVerifiedAt))}</p>
+            ${
+              deprecated
+                ? `<p class="form-message form-message-error">Deprecated code. Replacement: ${escapeHtml(item.replacementCode || "not available")}</p>`
+                : ""
+            }
+            ${
+              item.isFinalNationalTariff
+                ? '<p class="table-subtext">National tariff-line record. Use only for the stated jurisdiction.</p>'
+                : '<p class="table-subtext">International HS reference. Do not infer final national duty from this code alone.</p>'
+            }
+          </article>
+        `;
+      })
       .join("");
+
+    results.innerHTML = `${renderClarifications(classification?.clarificationQuestions || [])}${candidateCards}`;
   }
 
   async function loadDirectory(event) {
     event?.preventDefault();
     setLoading(true);
-
     results.innerHTML = `
       <article class="activity-card skeleton-card">
-        <h4>Loading HS code directory...</h4>
-        <p>Searching sample/manual classification guidance.</p>
+        <h4>Loading HS master data...</h4>
+        <p>Searching code, descriptions, synonyms and product attributes.</p>
       </article>
     `;
-
-    if (status) {
-      status.textContent = "Loading HS code examples...";
-    }
+    if (status) status.textContent = "Searching HS master data...";
 
     try {
-      const data = await window.TradeAI.api.trade.hsCodes(collectFilters());
-      renderCategories(data.filters?.categories || []);
-      renderItems(data.hsCodes || []);
-
+      const filters = collectFilters();
+      const query = toQuery(filters);
+      const path = filters.q && !/^\d{2,10}$/.test(filters.q)
+        ? `/master/hs-codes/classify?${query}`
+        : `/master/hs-codes/search?${query}`;
+      const data = await window.TradeAI.request(path, { skipHealthCheck: false });
+      const items = data.candidates || data.hsCodes || [];
+      renderItems(items, data);
       if (status) {
-        status.textContent = `${data.count || 0} of ${data.total || 0} sample/manual HS code examples shown. ${data.disclaimer || ""}`;
+        status.textContent = `${items.length} HS candidate${items.length === 1 ? "" : "s"} shown. ${data.disclaimer || "Verify final classification with official sources."}`;
       }
     } catch (error) {
       results.innerHTML = `
@@ -111,17 +143,14 @@
           <p>${escapeHtml(error.message || "Please check backend connection and try again.")}</p>
         </article>
       `;
-
-      if (status) {
-        status.textContent = "HS code directory could not load right now.";
-      }
+      if (status) status.textContent = "HS code directory could not load right now.";
     } finally {
       setLoading(false);
     }
   }
 
   form.addEventListener("submit", loadDirectory);
-  ["hsDirectoryCountry", "hsDirectoryCategory", "hsDirectoryType", "hsDirectoryRisk"].forEach((id) => {
+  ["hsDirectoryJurisdiction", "hsDirectoryVersion"].forEach((id) => {
     document.getElementById(id)?.addEventListener("change", loadDirectory);
   });
   window.addEventListener("DOMContentLoaded", loadDirectory);

@@ -3,6 +3,7 @@ import express from "express";
 import {
     getMe,
     loginUser,
+    logoutUser,
     registerUser,
     requestPasswordReset,
 } from "../controllers/authController.js";
@@ -23,5 +24,6 @@ router.post("/login", validate(authLoginSchema), loginUser);
 router.post("/forgot-password", validate(authForgotPasswordSchema), requestPasswordReset);
 
 router.get("/me", protect, getMe);
+router.post("/logout", logoutUser);
 
 export default router;

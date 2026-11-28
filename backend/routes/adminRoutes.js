@@ -6,6 +6,7 @@ import {
     listContactFeedback,
     listCompanyProfiles,
     listAdminBuyers,
+    listAdminBilling,
     listAdminInquiries,
     listAdminProducts,
     listAdminReports,
@@ -38,6 +39,7 @@ router.patch(
     updateContactFeedbackStatus,
 );
 router.get("/users", listAdminUsers);
+router.get("/billing", listAdminBilling);
 router.patch("/users/:id/status", updateUserStatus);
 router.get("/company-profiles", listCompanyProfiles);
 router.get("/kyc", listKycDocuments);

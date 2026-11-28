@@ -262,9 +262,10 @@ a:focus-visible {
   border-radius: 10px;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, #f7d774, #d8a441);
+  background: #f8fafc;
   color: #071a33;
-  box-shadow: 0 12px 26px rgba(216, 164, 65, 0.26);
+  box-shadow: none;
+  font-weight: 900;
 }
 
 @media (max-width: 768px) {
@@ -1879,7 +1880,7 @@ html.light-theme .auth-form .input-group > select option {
   background:
     linear-gradient(90deg, rgba(7, 14, 26, 0.92) 0%, rgba(7, 14, 26, 0.78) 46%, rgba(7, 14, 26, 0.50) 100%),
     linear-gradient(180deg, rgba(7, 14, 26, 0.68), rgba(7, 14, 26, 0.88)),
-    url("../assets/tradeai-hero-bg-compressed.jpg") center / cover no-repeat,
+    url("../assets/tradeai-hero-bg-optimized.webp") center / cover no-repeat,
     var(--bg-primary);
 }
 

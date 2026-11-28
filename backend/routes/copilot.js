@@ -6,8 +6,10 @@ import CopilotMessage from "../models/CopilotMessage.js";
 import Report from "../models/Report.js";
 import { protect } from "../middleware/authMiddleware.js";
 import { apiRateLimit } from "../middleware/securityMiddleware.js";
+import { validate } from "../middleware/validateMiddleware.js";
 import { buildCopilotIntelligence } from "../services/tradeIntelligenceService.js";
 import { consumeUsageLimit } from "../services/usageLimitService.js";
+import { copilotAskSchema } from "../utils/validators.js";
 
 const router = express.Router();
 const copilotAskLimiter = apiRateLimit({
@@ -406,7 +408,7 @@ router.delete("/history/:id", async (req, res, next) => {
     }
 });
 
-router.post("/ask", copilotAskLimiter, async (req, res, next) => {
+router.post("/ask", copilotAskLimiter, validate(copilotAskSchema), async (req, res, next) => {
     const question = validateQuestion(req, res);
 
     if (!question) {

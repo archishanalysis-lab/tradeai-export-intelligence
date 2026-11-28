@@ -1,4 +1,5 @@
 import { v2 as cloudinary } from "cloudinary";
+import fs from "fs/promises";
 
 const isProduction = () => process.env.NODE_ENV === "production";
 
@@ -32,6 +33,20 @@ const uploadToCloudinary = async (filePath, folder = "tradeai") => {
         folder,
         resource_type: "auto",
     });
+};
+
+const deleteLocalFile = async (filePath) => {
+    if (!filePath) return false;
+
+    try {
+        await fs.unlink(filePath);
+        return true;
+    } catch (error) {
+        if (process.env.NODE_ENV !== "production") {
+            console.warn(`Unable to clean up local upload ${filePath}: ${error.message}`);
+        }
+        return false;
+    }
 };
 
 const buildUploadedAsset = (file = {}, fallbackUrl = "") => ({
@@ -74,6 +89,7 @@ const warnIfCloudinaryMissingInProduction = () => {
 export {
     buildUploadedAsset,
     createCloudinaryConfigurationError,
+    deleteLocalFile,
     isCloudinaryConfigured,
     parseUploadUrl,
     requirePersistentUploadStorage,

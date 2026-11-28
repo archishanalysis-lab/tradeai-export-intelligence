@@ -1,0 +1,21 @@
+# TradeAI PM Log
+
+## Current roadmap (Stage 1)
+1. [ ] Publish Single Basic Report price + pay button (Razorpay Orders, test mode) — IN PROGRESS
+2. [ ] Test-mode payment verify + webhook
+3. [ ] Persist signup plan/source/country/product
+4. [ ] Refund + data-source disclaimers
+5. [ ] Manual GST invoice process
+6. [ ] Funnel analytics events (register_success, report_generated, checkout_started, payment_verified)
+7. [ ] Receipt email (one provider)
+8. [ ] Customer interviews (founder, no code)
+
+Then Stage 2: Razorpay Subscriptions + UPI AutoPay, period-end enforcement, in-app GST invoices, PDF export, data-driven expansion beyond Phase 1, real buyer leads, API smoke tests + CI.
+
+## Decisions
+- 2026-11-28: 30-day test, budget ₹25,000. ChatGPT Plus (not Pro) + top-up credits only if blocked. Keep 9 markets; lead marketing with UAE + Kenya. YouTube faceless channel (AI avatar intro/outro + animations) for East Africa; Udemy deferred to month 2.
+
+## Task entries
+| Date | Engineer | Task | Verdict | Files | Next |
+|---|---|---|---|---|---|
+| 2026-11-28 | Codex | Step 1: public plans endpoint + price on pricing page + pay button | Assigned | billingController.js, billingRoutes.js, billingApi.js, pricing.js, pages/pricing.html | Founder sets price in backend/.env, runs manual test, pastes reply |

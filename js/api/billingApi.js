@@ -1,7 +1,14 @@
 (function () {
-  const validBillingCycles = new Set(["monthly", "annual"]);
+  const validBillingCycles = new Set(["monthly", "annual", "yearly"]);
   const validPlans = new Set([
     "free",
+    "single_basic_report",
+    "detailed_assisted_report",
+    "monthly_pilot",
+    "single_basic",
+    "basic_report",
+    "assisted_report",
+    "pilot",
     "growth",
     "pro",
     "premium_exporter",

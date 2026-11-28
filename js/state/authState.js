@@ -3,6 +3,7 @@
   const USER_KEY = "tradeai_user";
   const TOKEN_KEY = "tradeai_token";
   const TOKEN_EXPIRY_KEY = "tradeai_token_expiry";
+  const CSRF_KEY = "tradeai_csrf_token";
   const REDIRECT_KEY = "tradeai_redirect";
   const storage = window.TradeAI?.storage;
 
@@ -11,100 +12,23 @@
     return;
   }
 
-  console.warn(
-    "TradeAI authState stores the access token in browser storage for local development. Use httpOnly secure cookies before public production launch.",
-  );
-
-  function decodeJwtPayload(token) {
-    try {
-      const payload = token.split(".")[1];
-
-      if (!payload) return null;
-
-      const normalizedPayload = payload.replace(/-/g, "+").replace(/_/g, "/");
-      const decodedPayload = window.atob(normalizedPayload);
-
-      return JSON.parse(
-        decodeURIComponent(
-          decodedPayload
-            .split("")
-            .map((character) => `%${`00${character.charCodeAt(0).toString(16)}`.slice(-2)}`)
-            .join(""),
-        ),
-      );
-    } catch (error) {
-      return null;
-    }
-  }
-
-  function getExpiryFromSession(userData) {
-    if (userData.expiresAt) {
-      const explicitExpiry = Number(userData.expiresAt);
-      const parsedDateExpiry = Date.parse(userData.expiresAt);
-
-      if (Number.isFinite(explicitExpiry)) {
-        return explicitExpiry;
-      }
-
-      if (Number.isFinite(parsedDateExpiry)) {
-        return parsedDateExpiry;
-      }
-    }
-
-    const payload = decodeJwtPayload(userData.token);
-
-    return payload?.exp ? payload.exp * 1000 : "";
-  }
-
-  function isExpired(expiry) {
-    return Boolean(expiry) && Number(expiry) <= Date.now();
-  }
-
   const authState = {
     isLoggedIn() {
-      const token = this.getToken();
-      const expiry = storage.get(TOKEN_EXPIRY_KEY);
-
-      if (!token || token === "undefined" || token === "null") {
-        return false;
-      }
-
-      if (!decodeJwtPayload(token)) {
-        this.clearSession();
-        return false;
-      }
-
-      if (isExpired(expiry)) {
-        this.clearSession();
-        return false;
-      }
-
-      return storage.get(AUTH_KEY) === "true";
+      return storage.get(AUTH_KEY) === "true" && Boolean(this.getUser());
     },
     getToken() {
-      return storage.get(TOKEN_KEY);
+      return "";
     },
     getUser() {
       return storage.getJson(USER_KEY);
     },
     saveSession(userData) {
-      if (!userData?.token || userData.token === "undefined") {
-        console.error("authState.saveSession: missing token in auth response.");
-        this.clearSession();
-        return false;
-      }
-
-      const expiry = getExpiryFromSession(userData);
-
-      if (isExpired(expiry)) {
-        console.error("authState.saveSession: received an expired token.");
-        this.clearSession();
-        return false;
-      }
-
       storage.set(AUTH_KEY, "true");
-      storage.set(TOKEN_KEY, userData.token);
-      storage.set(TOKEN_EXPIRY_KEY, expiry || "");
+      storage.remove(TOKEN_KEY);
+      storage.remove(TOKEN_EXPIRY_KEY);
+      if (userData.csrfToken) {
+        storage.set(CSRF_KEY, userData.csrfToken);
+      }
       storage.setJson(
         USER_KEY,
         {
@@ -124,12 +48,14 @@
         storage.get(AUTH_KEY) ||
         storage.get(USER_KEY) ||
         storage.get(TOKEN_KEY) ||
-        storage.get(TOKEN_EXPIRY_KEY);
+        storage.get(TOKEN_EXPIRY_KEY) ||
+        storage.get(CSRF_KEY);
 
       storage.remove(AUTH_KEY);
       storage.remove(USER_KEY);
       storage.remove(TOKEN_KEY);
       storage.remove(TOKEN_EXPIRY_KEY);
+      storage.remove(CSRF_KEY);
 
       if (hadSession) {
         window.dispatchEvent(new CustomEvent("tradeai:auth-change"));

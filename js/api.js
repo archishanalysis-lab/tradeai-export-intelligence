@@ -3,14 +3,16 @@
 ========================================================= */
 
 (function () {
-  const LOCAL_BACKEND_URL = "http://localhost:5000";
-  const PRODUCTION_BACKEND_URL = "https://tradeai-export-intelligence-1.onrender.com";
   const storage = window.TradeAI?.storage;
   const hostname = String(window.location.hostname || "").toLowerCase();
+  const LOCAL_BACKEND_URL = hostname === "127.0.0.1"
+    ? "http://127.0.0.1:5000"
+    : "http://localhost:5000";
+  const configuredBaseUrl = window.TradeAI?.config?.API_BASE_URL || window.TRADEAI_API_URL;
   const defaultBaseUrl =
     hostname === "localhost" || hostname === "127.0.0.1"
       ? LOCAL_BACKEND_URL
-      : PRODUCTION_BACKEND_URL;
+      : configuredBaseUrl;
   const normalizeBackendBaseUrl = (url) => {
     const cleanUrl = String(url || "").replace(/\/$/, "");
     return cleanUrl.endsWith("/api") ? cleanUrl.slice(0, -4) : cleanUrl;
@@ -20,9 +22,12 @@
     throw new Error("TradeAI storage must load before api.js.");
   }
 
+  if (!defaultBaseUrl) {
+    throw new Error("TradeAI API configuration must load before api.js in production.");
+  }
+
   const apiBaseUrl = normalizeBackendBaseUrl(
     window.TradeAI?.config?.API_BASE_URL ||
-      window.TRADEAI_BACKEND_URL ||
       window.TRADEAI_API_URL ||
       defaultBaseUrl,
   );
@@ -39,35 +44,60 @@
   const HEALTH_FAILURE_CACHE_MS = 15 * 1000;
   let backendHealthPromise = null;
   let backendHealthToastAt = 0;
+  const unsafeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+  function getCookie(name) {
+    return document.cookie
+      .split(";")
+      .map((cookie) => cookie.trim())
+      .find((cookie) => cookie.startsWith(`${name}=`))
+      ?.split("=")
+      .slice(1)
+      .join("=") || "";
+  }
+
+  function getCsrfHeader(method = "GET") {
+    const normalizedMethod = String(method || "GET").toUpperCase();
+    const csrfToken = storage.get("tradeai_csrf_token") || decodeURIComponent(getCookie("tradeai_csrf"));
+
+    return unsafeMethods.has(normalizedMethod) && csrfToken
+      ? { "X-CSRF-Token": csrfToken }
+      : {};
+  }
+
   const auth =
     window.TradeAI?.state?.auth || {
       isLoggedIn() {
-        return storage.get("tradeai_logged_in") === "true" && Boolean(this.getToken());
+        return storage.get("tradeai_logged_in") === "true" && Boolean(this.getUser());
       },
       getToken() {
-        return storage.get("tradeai_token");
+        return "";
       },
       getUser() {
         return storage.getJson("tradeai_user");
       },
       saveSession(userData) {
-        const { token, ...safeUser } = userData;
-
         storage.set("tradeai_logged_in", "true");
-        storage.set("tradeai_token", token);
+        storage.remove("tradeai_token");
+        storage.remove("tradeai_token_expiry");
+        if (userData.csrfToken) {
+          storage.set("tradeai_csrf_token", userData.csrfToken);
+        }
         storage.setJson("tradeai_user", {
-          id: safeUser._id || safeUser.id,
-          name: safeUser.name,
-          email: safeUser.email,
-          role: safeUser.role || "explorer",
-          company: safeUser.company || "",
-          organizationId: safeUser.organizationId || "",
+          id: userData._id || userData.id,
+          name: userData.name,
+          email: userData.email,
+          role: userData.role || "explorer",
+          company: userData.company || "",
+          organizationId: userData.organizationId || "",
         });
       },
       clearSession() {
         storage.remove("tradeai_logged_in");
         storage.remove("tradeai_user");
         storage.remove("tradeai_token");
+        storage.remove("tradeai_token_expiry");
+        storage.remove("tradeai_csrf_token");
       },
       getLoginPath() {
         return window.location.pathname.includes("/pages/") ? "login.html" : "pages/login.html";
@@ -233,8 +263,8 @@
   async function request(path, options = {}) {
     const retries = options.retries ?? 1;
     const retryDelay = options.retryDelay ?? 450;
-    const token = auth.getToken();
     let lastError;
+    const method = options.method || "GET";
 
     if (options.skipHealthCheck !== true) {
       await ensureBackendReady();
@@ -247,7 +277,7 @@
           credentials: "include",
           headers: {
             ...(!(options.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...getCsrfHeader(method),
             ...options.headers,
           },
         });
@@ -442,6 +472,7 @@
     confirmDialog,
     checkBackendHealth,
     ensureBackendReady,
+    getCsrfHeader,
     redirectToLogin,
     SESSION_EXPIRED_MESSAGE,
     BACKEND_UNAVAILABLE_MESSAGE,

@@ -4,6 +4,9 @@
   const insights = document.getElementById("tradeInsights");
   const hsCodeInput = document.getElementById("analyticsHsCode");
   const reporterInput = document.getElementById("analyticsReporter");
+  const partnerInput = document.getElementById("analyticsPartner");
+  const flowInput = document.getElementById("analyticsFlow");
+  const periodInput = document.getElementById("analyticsPeriod");
   const submitButton = document.getElementById("analyticsSubmitBtn");
   const submitButtonLabel = submitButton?.querySelector(".button-label");
   const exportButton = document.getElementById("exportAnalyticsBtn");
@@ -34,28 +37,85 @@
     submitButton.textContent = isLoading ? "Searching..." : "Search HS Code";
   }
 
+  function getFirstRecord(data = {}) {
+    return Array.isArray(data.records) && data.records.length ? data.records[0] : {};
+  }
+
+  function getQueryValue(data = {}, key, fallback = "") {
+    return data.requested?.[key] || data.query?.[key] || fallback;
+  }
+
+  function getFlowLabel(value = "") {
+    const normalized = String(value || "").toUpperCase();
+    if (normalized === "X") return "Export";
+    if (normalized === "M") return "Import";
+    return value || "-";
+  }
+
+  function getFallbackLabel(data = {}) {
+    if (data.fallback === true || data.isDemo === true) return "true";
+    return "false";
+  }
+
   function render(data = {}) {
     const summary = data.analytics || {};
     lastAnalyticsData = data;
     const topCountries = summary.topCountries || [];
+    const firstRecord = getFirstRecord(data);
+    const recordCount = Number(summary.recordCount ?? data.records?.length ?? 0);
+    const totalTradeValue = Number(summary.totalTradeValue ?? firstRecord.tradeValue ?? 0);
+    const sourceLabel = data.sourceLabel || data.sourceAuthority || data.source || "UN Comtrade";
+    const classification = data.classification || (data.source === "live" ? "live_api" : "unavailable");
+    const period = data.period || data.sourcePeriod || getQueryValue(data, "period", periodInput?.value.trim() || "-");
+    const reporter = firstRecord.reporter || firstRecord.reporterCountry || getQueryValue(data, "reporterCode", reporterInput?.value.trim() || "-");
+    const partner = firstRecord.partner || firstRecord.partnerCountry || topCountries[0]?.country || getQueryValue(data, "partnerCode", partnerInput?.value.trim() || "-");
+    const flow = firstRecord.tradeFlow || getFlowLabel(getQueryValue(data, "flowCode", flowInput?.value || ""));
+    const hsCode = firstRecord.hsCode || getQueryValue(data, "hsCode", hsCodeInput?.value.trim() || "-");
+    const freshness = data.freshnessState || data.retrievedAt || "latest controlled lookup";
+
+    if (!recordCount) {
+      analytics.innerHTML = `
+        <article class="analytics-card">
+          <h3>No records found</h3>
+          <p>Try changing the year, partner country or HS-code level.</p>
+        </article>
+        <article class="analytics-card">
+          <h3>Data source</h3>
+          <div class="summary-card"><h2>${escapeHtml(sourceLabel)}</h2></div>
+          <p class="table-subtext">Period ${escapeHtml(period)} · Classification ${escapeHtml(classification)} · Fallback ${escapeHtml(getFallbackLabel(data))}</p>
+        </article>
+      `;
+      insights.innerHTML = `
+        <article class="activity-card">
+          <h4>Unavailable for this query</h4>
+          <p>${escapeHtml(data.warnings?.[0] || "UN Comtrade accepted the query but returned no rows.")}</p>
+          <p class="table-subtext">HS ${escapeHtml(hsCode)} · ${escapeHtml(reporter)} to ${escapeHtml(partner)} · ${escapeHtml(flow)}</p>
+        </article>
+      `;
+      if (exportButton) exportButton.disabled = false;
+      return;
+    }
 
     analytics.innerHTML = `
       <article class="analytics-card">
         <h3>Total trade value</h3>
-        <div class="summary-card"><h2>$${Number(summary.totalTradeValue || 0).toLocaleString()}</h2></div>
+        <div class="summary-card"><h2>$${totalTradeValue.toLocaleString()}</h2></div>
+        <p class="table-subtext">Primary trade value reported by UN Comtrade.</p>
       </article>
       <article class="analytics-card">
         <h3>Records</h3>
-        <div class="summary-card"><h2>${Number(summary.recordCount || 0).toLocaleString()}</h2></div>
+        <div class="summary-card"><h2>${recordCount.toLocaleString()}</h2></div>
+        <p class="table-subtext">HS ${escapeHtml(hsCode)} · ${escapeHtml(flow)}</p>
       </article>
       <article class="analytics-card">
-        <h3>Top country</h3>
-        <div class="summary-card"><h2>${escapeHtml(summary.topCountries?.[0]?.country || "-")}</h2></div>
+        <h3>Reporter / partner</h3>
+        <div class="summary-card"><h2>${escapeHtml(reporter)} to ${escapeHtml(partner)}</h2></div>
+        <p class="table-subtext">Period ${escapeHtml(period)}</p>
       </article>
       <article class="analytics-card">
         <h3>Data source</h3>
-        <div class="summary-card"><h2>${escapeHtml(data.sourceLabel || data.source || "Backend/sample data")}</h2></div>
-        <p class="table-subtext">Period ${escapeHtml(data.period || "-")}</p>
+        <div class="summary-card"><h2>${escapeHtml(sourceLabel)}</h2></div>
+        <p class="table-subtext">Classification ${escapeHtml(classification)} · Fallback ${escapeHtml(getFallbackLabel(data))} · ${escapeHtml(freshness)}</p>
       </article>
     `;
 
@@ -102,7 +162,7 @@
 
   function validateForm() {
     if (!hsCodeInput.value.trim() || !hsCodeInput.checkValidity()) {
-      TradeAI.toast("Enter a valid 4-10 digit HS code.", "error");
+      TradeAI.toast("Enter a valid 2-10 digit HS code.", "error");
       hsCodeInput.focus();
       return false;
     }
@@ -110,6 +170,18 @@
     if (reporterInput.value.trim() && !reporterInput.checkValidity()) {
       TradeAI.toast("Reporter code must be 1-3 digits.", "error");
       reporterInput.focus();
+      return false;
+    }
+
+    if (partnerInput?.value.trim() && !partnerInput.checkValidity()) {
+      TradeAI.toast("Partner code must be a 1-3 digit UN Comtrade code.", "error");
+      partnerInput.focus();
+      return false;
+    }
+
+    if (periodInput?.value.trim() && !periodInput.checkValidity()) {
+      TradeAI.toast("Year must be a 4-digit period.", "error");
+      periodInput.focus();
       return false;
     }
 
@@ -123,8 +195,13 @@
 
     const hsCode = hsCodeInput.value.trim();
     const reporterCode = reporterInput.value.trim();
-    const params = new URLSearchParams({ hsCode });
+    const partnerCode = partnerInput?.value.trim();
+    const flowCode = flowInput?.value || "X";
+    const period = periodInput?.value.trim();
+    const params = new URLSearchParams({ hsCode, flowCode, limit: "5" });
     if (reporterCode) params.set("reporterCode", reporterCode);
+    if (partnerCode) params.set("partnerCode", partnerCode);
+    if (period) params.set("period", period);
 
     setSubmitState(true);
     if (exportButton) exportButton.disabled = true;

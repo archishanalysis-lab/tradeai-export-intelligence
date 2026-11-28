@@ -9,7 +9,7 @@
   function restoreHeroLabel() {
     if (!heroLabel) return;
 
-    const expectedLabel = heroLabel.dataset.heroLabel || "TradeAI Country Fit";
+    const expectedLabel = heroLabel.dataset.heroLabel || "Country Fit";
     if (heroLabel.textContent.trim() !== expectedLabel) {
       heroLabel.textContent = expectedLabel;
     }

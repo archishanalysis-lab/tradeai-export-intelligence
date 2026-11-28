@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Duty & Tariff Finder | TradeAI</title>
+    <title>Duty & Tariff Calculator | TradeAI</title>
     <meta
       name="description"
-      content="Sample duty, tariff, tax and import-cost guidance by HS code and country for TradeAI users."
+      content="Sourced duty, tariff, tax and landed-cost calculation by national tariff line and country for TradeAI users."
     />
     <link rel="stylesheet" href="../css/main.css?v=replit-style" />
     <link rel="stylesheet" href="../css/dashboard.css?v=replit-style" />
@@ -296,12 +296,12 @@
     <main>
       <section class="tariff-hero">
         <div class="container">
-          <span class="tariff-badge">Sample/manual intelligence — not live tariff data</span>
-          <h1>Duty & Tariff Finder</h1>
+          <span class="tariff-badge">Sourced tariff calculation</span>
+          <h1>Duty & Tariff Calculator</h1>
           <p>
-            Estimate duty, tariff, tax and import-cost considerations by HS code,
-            product category and country. Use this for planning only, then verify
-            final duty with customs or an official tariff portal.
+            Calculate an indicative landed-cost view from stored sourced tariff
+            records. National tariff-line data, effective dates and source labels
+            are required before TradeAI calculates duty.
           </p>
         </div>
       </section>
@@ -311,60 +311,86 @@
           <form id="tariffForm" class="finder-panel">
             <div class="form-grid">
               <div class="field">
-                <label for="country">Country</label>
-                <select id="country" required>
-                  <option value="">Select country</option>
-                  <option>Kenya</option>
-                  <option>Tanzania</option>
-                  <option>Uganda</option>
-                  <option>Rwanda</option>
-                  <option>UAE</option>
-                  <option>Saudi Arabia</option>
-                  <option>Oman</option>
-                  <option>Qatar</option>
-                  <option>China</option>
+                <label for="originJurisdiction">Origin</label>
+                <select id="originJurisdiction" required>
+                  <option value="">Select origin</option>
+                  <option value="IND">India</option>
+                  <option value="CHN">China</option>
+                  <option value="ARE">UAE</option>
+                  <option value="SAU">Saudi Arabia</option>
+                  <option value="OMN">Oman</option>
+                  <option value="QAT">Qatar</option>
+                  <option value="KEN">Kenya</option>
+                  <option value="TZA">Tanzania</option>
+                  <option value="UGA">Uganda</option>
+                  <option value="RWA">Rwanda</option>
                 </select>
               </div>
               <div class="field">
-                <label for="hsOrProduct">HS code or product</label>
-                <input id="hsOrProduct" placeholder="Example: 0902 or tea" required />
-              </div>
-              <div class="field">
-                <label for="productCategory">Product Category</label>
-                <select id="productCategory">
-                  <option value="">Auto / any category</option>
-                  <option>Food/agri</option>
-                  <option>Textiles</option>
-                  <option>Electronics</option>
-                  <option>Machinery</option>
-                  <option>Chemicals</option>
-                  <option>Pharma</option>
-                  <option>General goods</option>
+                <label for="destinationJurisdiction">Destination</label>
+                <select id="destinationJurisdiction" required>
+                  <option value="">Select destination</option>
+                  <option value="IND">India</option>
+                  <option value="CHN">China</option>
+                  <option value="ARE">UAE</option>
+                  <option value="SAU">Saudi Arabia</option>
+                  <option value="OMN">Oman</option>
+                  <option value="QAT">Qatar</option>
+                  <option value="KEN">Kenya</option>
+                  <option value="TZA">Tanzania</option>
+                  <option value="UGA">Uganda</option>
+                  <option value="RWA">Rwanda</option>
                 </select>
               </div>
               <div class="field">
-                <label for="direction">Export / Import Direction</label>
-                <select id="direction" required>
-                  <option value="">Select direction</option>
-                  <option>export from India</option>
-                  <option>import into India</option>
+                <label for="nationalTariffLine">National tariff line</label>
+                <input id="nationalTariffLine" inputmode="numeric" placeholder="8 or 10 digits" required />
+              </div>
+              <div class="field">
+                <label for="customsValue">Customs value</label>
+                <input id="customsValue" inputmode="decimal" placeholder="10000" required />
+              </div>
+              <div class="field">
+                <label for="quantity">Quantity</label>
+                <input id="quantity" inputmode="decimal" placeholder="0 if not applicable" value="0" />
+              </div>
+              <div class="field">
+                <label for="currency">Currency</label>
+                <input id="currency" maxlength="3" placeholder="USD" value="USD" required />
+              </div>
+              <div class="field">
+                <label for="tradeDate">Calculation date</label>
+                <input id="tradeDate" type="date" required />
+              </div>
+              <div class="field">
+                <label for="claimPreference">Preference claim</label>
+                <select id="claimPreference">
+                  <option value="false">MFN only / no preference</option>
+                  <option value="true">Compare preferential rate</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="rulesOfOriginConfirmed">Rules of origin proof</label>
+                <select id="rulesOfOriginConfirmed">
+                  <option value="false">Not confirmed</option>
+                  <option value="true">Confirmed</option>
                 </select>
               </div>
             </div>
             <div class="form-actions">
               <button type="submit" class="primary-action">
                 <i class="fa-solid fa-percent"></i>
-                Find Duty/Tariff
+                Calculate Duty
               </button>
-              <a href="export-opportunity-report.html" class="secondary-action">
-                <i class="fa-solid fa-file-lines"></i>
-                Generate Trade Report
+              <a href="dashboard.html#hs-codes" class="secondary-action">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                Check HS Code
               </a>
             </div>
           </form>
 
           <div id="tariffStatus" class="tariff-status">
-            Enter a country, HS code or product, and direction to view sample tariff guidance.
+            Enter origin, destination, national tariff line, value and date to calculate sourced duty.
           </div>
 
           <section id="tariffResult" hidden aria-live="polite"></section>
@@ -372,8 +398,8 @@
           <section id="savePanel" class="save-panel" hidden>
             <h2>Save Or Download</h2>
             <p class="empty-copy">
-              Basic tariff guidance is free. Logged-in users can save search history.
-              Paid plans should unlock downloadable duty/tariff reports.
+              Logged-in users can save calculation context locally. Downloadable
+              duty reports remain disabled until reviewed report export is enabled.
             </p>
             <div class="tariff-actions">
               <button type="button" id="saveSearch" class="primary-action">
@@ -406,7 +432,7 @@
     <script src="../js/api/tradeApi.js" defer></script>
     <script src="../js/navbar.js" defer></script>
     <script src="../js/theme.js" defer></script>
-    <script src="../js/duty-tariff.js" defer></script>
+    <script src="../js/duty-tariff.js?v=tradeai-tariff-engine-20260716" defer></script>
     <script src="../js/analytics.js" defer></script>
     <script src="../js/i18n.js" defer></script>
   </body>

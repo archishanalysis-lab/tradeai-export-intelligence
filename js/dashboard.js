@@ -1078,20 +1078,55 @@ function renderSavedReportFields(report) {
             `).join("")}
           </ol>
         ` : ""}
-        <p class="table-subtext">TradeAI Country Fit is decision-support guidance. Verify commercial, customs and compliance details before acting.</p>
+        <p class="table-subtext">Country Fit is decision-support guidance. Verify commercial, customs and compliance details before acting.</p>
       </div>
     `;
   }
 
-  if (data.reportTitle) {
-    const listBlock = (title, items) => {
+  const listBlock = (title, items) => {
       const safeItems =
         Array.isArray(items) ? items.filter(Boolean) : [];
 
       return safeItems.length
         ? `<p><strong>${escapeDashboardHtml(title)}:</strong></p><ul>${safeItems.map((item) => `<li>${escapeDashboardHtml(item)}</li>`).join("")}</ul>`
         : "";
-    };
+  };
+
+  if (report?.reportType === "export-opportunity" || data.reportType === "export-opportunity") {
+    const sourceSummary = Array.isArray(data.sourceSummary) ? data.sourceSummary : [];
+    const countryRanking = Array.isArray(data.countryRanking) ? data.countryRanking : [];
+
+    return `
+      <div class="activity-card saved-report-detail">
+        <h4>${escapeDashboardHtml(data.reportTitle || "Export Opportunity Report")}</h4>
+        <p><strong>Product:</strong> ${escapeDashboardHtml(data.productName || report?.productName || "")}</p>
+        <p><strong>HS code:</strong> ${escapeDashboardHtml(data.hsCode || report?.hsCode || "Not provided")}</p>
+        <p><strong>Route:</strong> ${escapeDashboardHtml(data.originCountry || report?.originCountry || "India")} to ${escapeDashboardHtml(data.targetCountry || report?.targetCountry || "")}</p>
+        <p><strong>Objective:</strong> ${escapeDashboardHtml(data.objective || "Market discovery")}</p>
+        <p><strong>Generated at:</strong> ${escapeDashboardHtml(data.generatedAt ? new Date(data.generatedAt).toLocaleString() : formatReportDate(report?.createdAt))}</p>
+        <p><strong>Source date:</strong> ${escapeDashboardHtml(data.sourceDate || "Not provided")}</p>
+        <p><strong>Data label:</strong> ${escapeDashboardHtml(data.dataSourceLabel || report?.sourceDataType || "Derived analysis")}</p>
+        ${Number.isFinite(Number(data.opportunityScore)) ? `<p><strong>Opportunity score:</strong> ${Number(data.opportunityScore)}/100</p>` : ""}
+        ${Number.isFinite(Number(data.confidenceScore)) ? `<p><strong>Confidence:</strong> ${Number(data.confidenceScore)}/100</p>` : ""}
+        ${data.confidenceNotice ? `<p><strong>Confidence notice:</strong> ${escapeDashboardHtml(data.confidenceNotice)}</p>` : ""}
+        <p><strong>Capacity / MOQ:</strong> ${escapeDashboardHtml(data.monthlyCapacity || data.moq || "Not provided")}</p>
+        <p><strong>Price range:</strong> ${escapeDashboardHtml(data.priceRange || "Not provided")}</p>
+        ${countryRanking.length ? `<p><strong>Country ranking:</strong></p><ol>${countryRanking.map((item) => `<li>${escapeDashboardHtml(item.country || "")} - ${escapeDashboardHtml(item.opportunityScore || "")}/100 (${escapeDashboardHtml(item.label || item.sourceLabel || "Derived analysis")})</li>`).join("")}</ol>` : ""}
+        <p><strong>Market demand:</strong> ${escapeDashboardHtml(data.marketDemand?.tradeValue ? `USD ${Number(data.marketDemand.tradeValue).toLocaleString("en-US")} - ${data.marketDemand.trend || ""}` : "Live market-demand value unavailable.")}</p>
+        <p><strong>Market source:</strong> ${escapeDashboardHtml(data.marketDemand?.label || "Sample or unavailable")} - ${escapeDashboardHtml(data.marketDemand?.sourceName || data.marketDemand?.sourceLabel || "Rule Engine")}</p>
+        <p><strong>Tariff guidance:</strong> ${escapeDashboardHtml(data.tariffGuidance?.note || "Unavailable")}</p>
+        <p><strong>Tariff label:</strong> ${escapeDashboardHtml(data.tariffGuidance?.label || "Sample or unavailable")}</p>
+        ${listBlock("Documents", data.documents)}
+        ${listBlock("Compliance notes", data.complianceNotes)}
+        ${listBlock("Risk flags", data.riskFlags)}
+        ${listBlock("Recommended next actions", data.recommendedNextActions || data.suggestedNextActions)}
+        ${sourceSummary.length ? `<p><strong>Source summary:</strong></p><ul>${sourceSummary.map((item) => `<li>${escapeDashboardHtml(item.field)}: ${escapeDashboardHtml(item.label)} | ${escapeDashboardHtml(item.sourceName)} | ${escapeDashboardHtml(item.sourceDate)}</li>`).join("")}</ul>` : ""}
+        <p class="table-subtext">${escapeDashboardHtml(data.disclaimer || "Verify final HS code, duty and compliance with official authority.")}</p>
+      </div>
+    `;
+  }
+
+  if (data.reportTitle) {
 
     return `
       <div class="activity-card saved-report-detail">
@@ -1268,7 +1303,7 @@ function printSavedReport(report) {
         </style>
       </head>
       <body>
-        <h1>TradeAI Export Opportunity Report</h1>
+        <h1>Export Opportunity Report</h1>
         <div class="meta">Generated ${escapeDashboardHtml(formatReportDate(report?.createdAt))}</div>
         ${renderSavedReportFields(report)}
       </body>

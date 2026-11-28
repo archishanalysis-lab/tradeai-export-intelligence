@@ -7,9 +7,13 @@
     <meta name="robots" content="noindex, nofollow" />
 <meta http-equiv="refresh" content="0; url=dashboard.html#overview" />
     <script>
-      const token = localStorage.getItem('tradeai_token');
-      if (!token) {
-        window.location.href = '/pages/login.html';
+      const storage = window.localStorage;
+      const hasSession =
+        storage.getItem("tradeai_logged_in") === "true" &&
+        Boolean(storage.getItem("tradeai_user"));
+
+      if (!hasSession) {
+        window.location.href = "/pages/login.html";
       } else {
         window.location.replace("dashboard.html#overview");
       }

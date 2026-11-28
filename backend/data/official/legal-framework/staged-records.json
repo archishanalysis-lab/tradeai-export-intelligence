@@ -1,0 +1,124 @@
+{
+  "dataset": "legal-framework",
+  "jurisdiction": "IND",
+  "stageStatus": "staged_for_manual_review",
+  "mongoPublishStatus": "blocked",
+  "mongoPublishBlockedReason": "Metadata reviewStatus is downloaded_unreviewed, sourceUrl values are blank, and at least one source PDF has no extractable text.",
+  "classificationRules": {
+    "scope": "general_indian_foreign_trade_legal_framework",
+    "notProductSpecific": true,
+    "notHsSpecific": true,
+    "notTariffSpecific": true,
+    "notDestinationComplianceSpecific": true,
+    "noDerivedLegalConclusions": true
+  },
+  "records": [
+    {
+      "fileName": "Foreign_Trade_(Development_&_Regulation)_Act,_1992.pdf",
+      "authority": "Parliament of India",
+      "jurisdiction": "IND",
+      "documentType": "principal_act",
+      "legalFrameworkCategory": "general_foreign_trade_law",
+      "title": "Foreign Trade Development and Regulation Act 1992",
+      "publicationDate": "1992-08-10",
+      "effectiveDate": "1992-06-19",
+      "sourceUrl": "",
+      "reviewStatus": "downloaded_unreviewed",
+      "licenceNote": "Official Gazette document",
+      "checksum": "0FCFAC89BB9670F97BA8714DE9831C4D70FA53F3A7F1FBBF0C4A2DB470C9817F",
+      "readability": {
+        "pdfReadable": true,
+        "textExtractionPossible": true,
+        "pages": 10
+      },
+      "manualReviewRequired": true,
+      "manualReviewReasons": [
+        "Source URL is missing.",
+        "Metadata reviewStatus is downloaded_unreviewed.",
+        "Legal review required before publication."
+      ],
+      "mongoPublishEligible": false
+    },
+    {
+      "fileName": "Foreign_Trade_(Development_&_Regulations)_Amendment_Act,_2010.pdf",
+      "authority": "Parliament of India",
+      "jurisdiction": "IND",
+      "documentType": "amendment_act",
+      "legalFrameworkCategory": "general_foreign_trade_law",
+      "title": "Foreign Trade Development and Regulation Amendment Act 2010",
+      "publicationDate": "2010-08-20",
+      "effectiveDate": "",
+      "sourceUrl": "",
+      "reviewStatus": "downloaded_unreviewed",
+      "licenceNote": "Official Gazette document",
+      "checksum": "1FD4EDB21EF11CD371CD5B100DCED1B57ED313C99803378690BCE88D0C50D202",
+      "readability": {
+        "pdfReadable": true,
+        "textExtractionPossible": false,
+        "pages": 9
+      },
+      "manualReviewRequired": true,
+      "manualReviewReasons": [
+        "Source URL is missing.",
+        "Effective date is missing.",
+        "Metadata reviewStatus is downloaded_unreviewed.",
+        "PDF appears image-only or otherwise has no extractable text.",
+        "OCR/manual text review required before indexing or publication."
+      ],
+      "mongoPublishEligible": false
+    },
+    {
+      "fileName": "ftdr-order-93.pdf",
+      "authority": "DGFT",
+      "jurisdiction": "IND",
+      "documentType": "exemption_order",
+      "legalFrameworkCategory": "general_foreign_trade_law",
+      "title": "Foreign Trade Exemption Amendment Order 2017",
+      "publicationDate": "2017-07-25",
+      "effectiveDate": "2017-07-25",
+      "sourceUrl": "",
+      "reviewStatus": "downloaded_unreviewed",
+      "licenceNote": "Official Gazette order",
+      "checksum": "73723008BAAD0481A963B74D2EE1E48C34CBA32B3889E5B0F5E621AFF4A89E5E",
+      "readability": {
+        "pdfReadable": true,
+        "textExtractionPossible": true,
+        "pages": 5
+      },
+      "manualReviewRequired": true,
+      "manualReviewReasons": [
+        "Source URL is missing.",
+        "Metadata reviewStatus is downloaded_unreviewed.",
+        "Legal review required before publication."
+      ],
+      "mongoPublishEligible": false
+    },
+    {
+      "fileName": "exim_2000_ftdr-92_2013.pdf",
+      "authority": "DGFT",
+      "jurisdiction": "IND",
+      "documentType": "country_classification_notification",
+      "legalFrameworkCategory": "general_foreign_trade_law",
+      "title": "Developing Countries Notification 2013",
+      "publicationDate": "2013-01-31",
+      "effectiveDate": "2013-01-31",
+      "sourceUrl": "",
+      "reviewStatus": "downloaded_unreviewed",
+      "licenceNote": "Requires current-status verification",
+      "checksum": "CCB11C33ED482F6349491CF12DD1A989ACC11FD00F0CD4F7D851515AF828A1F1",
+      "readability": {
+        "pdfReadable": true,
+        "textExtractionPossible": true,
+        "pages": 5
+      },
+      "manualReviewRequired": true,
+      "manualReviewReasons": [
+        "Source URL is missing.",
+        "Metadata reviewStatus is downloaded_unreviewed.",
+        "Licence note requires current-status verification.",
+        "Legal review required before publication."
+      ],
+      "mongoPublishEligible": false
+    }
+  ]
+}

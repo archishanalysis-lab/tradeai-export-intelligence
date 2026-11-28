@@ -4,20 +4,22 @@
 
 Build TradeAI as an AI-powered export-import intelligence platform for Indian exporters, importers, SMEs, consultants and trade teams.
 
-Current focus is not random feature building. Current focus is to connect the user journey:
+Current focus is not random feature building. The acquisition journey is connected at MVP level:
 
 ```txt
 Landing Page
-↓
+->
 Countries / Corridors / Country Pages
-↓
+->
 Export Opportunity Report / Pricing
-↓
+->
 Register
-↓
+->
 Dashboard Personalization
-↓
-Buyer discovery / Report / Payment later
+->
+Buyer discovery / Reports / Marketplace MVP
+->
+Billing, secure auth and production readiness
 ```
 
 ## Important Existing Docs
@@ -56,6 +58,18 @@ Use them for API testing, staging deployment, smoke tests and production launch 
 - [x] `pages/india-qatar.html`
 - [x] `pages/india-china.html`
 
+### Core MVP Workflows
+
+- [x] JWT authentication and protected page guard flow
+- [x] Trade Copilot backend route with protected ask/history, usage limits and rule-engine fallback
+- [x] Export Opportunity Report and Trade Readiness Report MVP flows
+- [x] Saved report history, download/export support and report usage limits
+- [x] Marketplace MVP for companies, suppliers, importers and products with sample/demo fallback labeling
+- [x] Contact page smart prefill from acquisition query parameters
+- [x] Dashboard personalization from signup/acquisition metadata in localStorage
+- [x] `sitemap.xml` created for public pages
+- [x] `robots.txt` created with sitemap reference
+
 ## Register Tracking Requirements
 
 The register page should capture and preserve these values from URL query parameters and localStorage:
@@ -78,142 +92,35 @@ register.html?plan=Free&source=india-kenya&intent=kenya-report&country=kenya&pro
 
 ## Next Priority Tasks
 
-### 1. Contact Page Smart Prefill
+### 1. Razorpay / Billing Readiness
 
-File:
+Verify Razorpay environment variables, checkout readiness, webhook configuration and final plan rules before enabling real paid flows.
 
-```txt
-pages/contact.html
-```
+### 2. httpOnly Secure Cookie Auth Strategy
 
-Goal:
+Move production auth toward secure httpOnly cookies where deployment policy requires it, while preserving current JWT behavior until migration is planned and tested.
 
-If user opens:
+### 3. Redis / Upstash Queue Wiring
 
-```txt
-contact.html?interest=enterprise&source=india-uae&country=uae
-```
+Replace memory-queue assumptions with Redis-backed jobs when report, AI or notification workloads need durable background processing.
 
-Then contact page should prefill or store:
+### 4. KYC, Moderation And Admin Workflow Completion
 
-```txt
-interest
-source
-country
-intent
-product
-reportType
-```
+Finish operational policy and workflow details for KYC review, marketplace moderation, admin review queues and trust signals.
 
-Expected message example:
+### 5. Route-Specific Anti-Spam Throttles
 
-```txt
-I want to discuss TradeAI enterprise plan for UAE trade intelligence.
-```
+Add route-specific throttles for public write endpoints such as contact, report-request and marketplace-intro submissions.
 
-Do not redesign the full contact page. Only add smart query handling, hidden fields or prefilled message logic.
+### 6. Zod Validation For Report Generation
 
----
+Add request-body validation to report-generation endpoints so AI/report payloads are constrained like buyer, product and inquiry endpoints.
 
-### 2. Dashboard Personalization
+### 7. Production Launch Verification
 
-Likely files:
+Verify the full deployed stack: Vercel frontend, Render backend, MongoDB Atlas, Cloudinary uploads and Razorpay readiness.
 
-```txt
-pages/explorer-dashboard.html
-js/dashboard.js
-```
-
-Goal:
-
-After registration/login, dashboard should read:
-
-```txt
-tradeai_selected_plan
-tradeai_selected_billing
-tradeai_signup_source
-tradeai_signup_intent
-tradeai_selected_country
-tradeai_selected_product
-tradeai_selected_report_type
-```
-
-Dashboard should show a contextual card like:
-
-```txt
-You selected:
-Country: Kenya
-Product: Turmeric
-Intent: Opportunity Preview
-
-Recommended next steps:
-1. Generate opportunity report
-2. Explore buyer leads
-3. Check HS code
-4. Review documents
-```
-
-Do not create a new dashboard. Update existing dashboard flow only.
-
----
-
-### 3. Sitemap
-
-Create or update:
-
-```txt
-sitemap.xml
-```
-
-Include these important URLs:
-
-```txt
-/
-pages/countries.html
-pages/corridors.html
-pages/export-opportunity-report.html
-pages/pricing.html
-pages/register.html
-pages/contact.html
-pages/india-kenya.html
-pages/india-tanzania.html
-pages/india-uganda.html
-pages/india-rwanda.html
-pages/india-uae.html
-pages/india-saudi-arabia.html
-pages/india-oman.html
-pages/india-qatar.html
-pages/india-china.html
-```
-
-Use this placeholder domain until final domain is confirmed:
-
-```txt
-https://tradeai.com
-```
-
----
-
-### 4. Robots File
-
-Create or update:
-
-```txt
-robots.txt
-```
-
-Expected content:
-
-```txt
-User-agent: *
-Allow: /
-
-Sitemap: https://tradeai.com/sitemap.xml
-```
-
----
-
-### 5. Header/Footer Cleanup
+### 8. Header/Footer Cleanup
 
 Make major pages consistently link to:
 
@@ -243,21 +150,16 @@ pages/export-opportunity-report.html
 
 Do not edit every page randomly. Work in small batches.
 
-## Backend Tasks Later
+## Backend Status Notes
 
-Do not start these until frontend flow is stable.
+The frontend acquisition flow is now stable enough for backend hardening. Several previously planned backend pieces are already implemented at MVP/scaffold level:
 
-Later backend work:
+- Signup/acquisition metadata is accepted during registration, with dashboard personalization still driven by frontend localStorage.
+- Report request model, API and admin review surface exist.
+- Razorpay checkout, verification and webhook scaffold exist, but production billing readiness is still pending environment verification and final plan rules.
+- AI report generation/export and saved dashboard report history exist at MVP level with OpenAI/rule-engine fallback behavior.
 
-- Save signup metadata in User model
-- Add report request model
-- Add report request API
-- Add admin view for report requests
-- Add Razorpay checkout for paid reports
-- Add AI report generation/export
-- Add dashboard report history
-
-Suggested future user metadata:
+Existing user metadata shape:
 
 ```js
 signupMeta: {
@@ -271,7 +173,7 @@ signupMeta: {
 }
 ```
 
-Suggested future report request model:
+Existing report request shape:
 
 ```js
 ReportRequest {
@@ -304,13 +206,14 @@ existing docs inside docs/
 ## Current Priority Order
 
 ```txt
-1. Update pages/contact.html smart prefill
-2. Add dashboard personalization
-3. Create/update sitemap.xml
-4. Create/update robots.txt
-5. Clean header/footer on major pages
-6. Backend signup metadata later
-7. Report request backend later
+1. Razorpay/billing - env var verification and final plan rules
+2. httpOnly secure cookie auth strategy
+3. Redis/Upstash queue wiring
+4. KYC, moderation and admin workflow completion
+5. Route-specific anti-spam throttles on contact/report-request/marketplace-intro
+6. Zod validation on report-generation request bodies
+7. Production launch verification across Vercel, Render, MongoDB, Cloudinary and Razorpay
+8. Header/footer cleanup on major pages
 ```
 
 ## Working Rule For Codex

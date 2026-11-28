@@ -26,6 +26,13 @@
         skipHealthCheck: false,
       });
     },
+    tariffCalculate(payload = {}) {
+      return TradeAI.request("/integrations/tariff-calculate", {
+        method: "POST",
+        body: JSON.stringify(payload),
+        skipHealthCheck: false,
+      });
+    },
     incoterms(params = {}) {
       const query = new URLSearchParams();
 

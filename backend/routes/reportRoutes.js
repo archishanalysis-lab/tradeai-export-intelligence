@@ -33,6 +33,7 @@ const reportExportLimiter = apiRateLimit({
 });
 
 router.post("/trade-readiness", publicTradeReadinessLimiter, optionalProtect, createTradeReadinessReport);
+router.post("/opportunity", publicTradeReadinessLimiter, optionalProtect, createOpportunityReport);
 
 router.use(protect);
 
@@ -41,7 +42,6 @@ router.get("/my-reports", getMyReports);
 router.get("/my-reports/:id/export", exportMyReportById);
 router.route("/my-reports/:id").get(getMyReportById).delete(deleteMyReportById);
 router.route("/").get(getAiReports).post(reportGenerationLimiter, createAiReport);
-router.post("/opportunity", reportGenerationLimiter, createOpportunityReport);
 router.get("/export/csv", reportExportLimiter, exportReportsCsv);
 router.route("/:id").get(getAiReportById).delete(deleteAiReportById);
 router.get("/:id/export", exportAiReport);

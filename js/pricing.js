@@ -3,6 +3,13 @@
   const billingApi = window.TradeAI?.api?.billing;
   const validPlans = new Set([
     "free",
+    "single_basic_report",
+    "detailed_assisted_report",
+    "monthly_pilot",
+    "single_basic",
+    "basic_report",
+    "assisted_report",
+    "pilot",
     "growth",
     "pro",
     "premium_exporter",
@@ -125,6 +132,10 @@
 
     let plan;
 
+    if (button.getAttribute("aria-busy") === "true") {
+      return;
+    }
+
     try {
       plan = getPlanFromButton(button);
     } catch (error) {
@@ -134,6 +145,7 @@
 
     const originalHTML = button.innerHTML;
     button.setAttribute("aria-busy", "true");
+    button.disabled = true;
     button.innerHTML = "Preparing checkout...";
 
     try {
@@ -177,6 +189,7 @@
       window.TradeAI?.toast?.(error.message, "error");
     } finally {
       button.removeAttribute("aria-busy");
+      button.disabled = false;
       button.innerHTML = originalHTML;
     }
   }

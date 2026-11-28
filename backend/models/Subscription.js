@@ -12,6 +12,9 @@ const subscriptionSchema = new mongoose.Schema(
             type: String,
             enum: [
                 "free",
+                "single_basic_report",
+                "detailed_assisted_report",
+                "monthly_pilot",
                 "growth",
                 "pro",
                 "enterprise",
@@ -114,6 +117,7 @@ const subscriptionSchema = new mongoose.Schema(
                 status: { type: String, trim: true, default: "created" },
                 plan: { type: String, trim: true, default: "" },
                 paidAt: { type: Date },
+                note: { type: String, trim: true, default: "" },
             },
         ],
     },

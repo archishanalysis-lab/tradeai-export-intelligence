@@ -105,10 +105,6 @@
     }
   }
 
-  function getToken() {
-    return window.TradeAI?.auth?.getToken?.() || "";
-  }
-
   async function copilotRequest(path, options = {}) {
     if (!window.TradeAI?.request) {
       throw new Error("TradeAI API client is unavailable. Please refresh and login again.");
@@ -177,7 +173,7 @@
   }
 
   async function loadServerHistory() {
-    if (!getToken()) {
+    if (!window.TradeAI?.auth?.isLoggedIn?.()) {
       renderHistoryState("Login required", "Please login again to view your saved Copilot history.");
       window.TradeAI?.auth?.requireAuth?.();
       return;

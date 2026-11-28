@@ -3,12 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AI Export Opportunity Reports | TradeAI</title>
+    <title>Export Opportunity Report | TradeAI</title>
     <meta
       name="description"
       content="Request a free TradeAI export opportunity report preview for India-linked trade corridors across East Africa, Gulf/GCC and China sourcing."
     />
     <meta name="robots" content="index, follow" />
+    <link rel="icon" type="image/svg+xml" href="../logo.svg" />
     <link rel="stylesheet" href="../css/main.css?v=replit-style" />
     <link rel="stylesheet" href="../css/dashboard.css?v=replit-style" />
     <link rel="stylesheet" href="../css/responsive.css?v=replit-style" />
@@ -221,10 +222,10 @@
             circle at top left,
             rgba(216, 164, 65, 0.24),
             transparent 34%
-          ),
+        ),
           linear-gradient(135deg, var(--ta-navy), var(--ta-navy-2));
         color: var(--ta-white);
-        padding: 86px 20px 96px;
+        padding: clamp(112px, 13vh, 136px) 20px 64px;
       }
 
       .hero-inner,
@@ -237,7 +238,7 @@
         display: grid;
         grid-template-columns: 1fr 0.9fr;
         gap: 34px;
-        align-items: center;
+        align-items: start;
       }
 
       .eyebrow {
@@ -860,6 +861,16 @@
             </div>
 
             <div class="field">
+              <label for="minimumOrderQuantity">MOQ</label>
+              <input
+                id="minimumOrderQuantity"
+                name="moq"
+                type="text"
+                placeholder="Example: 500 kg per order"
+              />
+            </div>
+
+            <div class="field">
               <label for="priceRange">Price range</label>
               <input
                 id="priceRange"
@@ -891,7 +902,7 @@
             </div>
 
             <div class="form-actions">
-              <button type="submit" class="btn btn-primary" id="generateReportButton">Generate Trade Readiness Report</button>
+              <button type="submit" class="btn btn-primary" id="generateReportButton">Generate Export Opportunity Report</button>
               <a class="btn btn-outline" href="contact.html?interest=feedback&source=report-form">Share Feedback</a>
             </div>
             <div class="form-actions report-save-actions" id="reportSaveActions" hidden>
@@ -1262,8 +1273,8 @@
         var requestStatus = document.getElementById("reportRequestStatus");
         var submitButton = document.getElementById("generateReportButton");
         var reportSaveActions = document.getElementById("reportSaveActions");
-        var defaultButtonText = submitButton ? submitButton.textContent : "Generate Trade Readiness Report";
-        var guestPreviewKey = "tradeai_guest_trade_readiness_preview_used";
+        var defaultButtonText = submitButton ? submitButton.textContent : "Generate Export Opportunity Report";
+        var guestPreviewKey = "tradeai_guest_export_opportunity_preview_used";
 
         if (!form) {
           return;
@@ -1296,8 +1307,26 @@
           return countryMap[value] || label || value;
         }
 
+        function getCandidateCountries(value, targetCountry) {
+          var countryMap = {
+            uae: ["UAE"],
+            kenya: ["Kenya"],
+            "saudi-arabia": ["Saudi Arabia"],
+            tanzania: ["Tanzania"],
+            uganda: ["Uganda"],
+            rwanda: ["Rwanda"],
+            oman: ["Oman"],
+            qatar: ["Qatar"],
+            china: ["China"],
+            "east-africa": ["Kenya", "Tanzania", "Uganda", "Rwanda"],
+            gulf: ["UAE", "Saudi Arabia", "Oman", "Qatar"],
+          };
+
+          return countryMap[value] || [targetCountry].filter(Boolean);
+        }
+
         function hasAuthenticatedSession() {
-          return Boolean(window.TradeAI?.auth?.getToken?.());
+          return Boolean(window.TradeAI?.auth?.isLoggedIn?.());
         }
 
         function escapeHtml(value) {
@@ -1337,15 +1366,20 @@
         function buildGeneratePayload() {
           var country = getValue("reportCountry");
           var target = getSelectedLabel("reportCountry");
+          var targetCountry = getTargetCountryName(country, target);
+          var requestId = "export-opportunity-" + Date.now() + "-" + Math.random().toString(36).slice(2);
 
           return {
+            requestId: requestId,
             name: getValue("requesterName"),
             email: getValue("requesterEmail"),
             company: getValue("requesterCompany"),
             productName: getValue("reportProduct"),
+            hsCode: getValue("reportHsCode"),
             hsCodeOrCategory: getValue("reportHsCode"),
             originCountry: getSelectedLabel("reportOrigin"),
-            targetCountry: getTargetCountryName(country, target),
+            targetCountry: targetCountry,
+            targetCountries: getCandidateCountries(country, targetCountry),
             country: country,
             direction: getValue("reportDirection"),
             experienceLevel: getValue("experienceLevel"),
@@ -1353,6 +1387,7 @@
             partnerStatus: getValue("partnerStatus"),
             businessType: getSelectedLabel("businessType"),
             monthlyCapacity: getValue("monthlyCapacity"),
+            moq: getValue("minimumOrderQuantity"),
             priceRange: getValue("priceRange"),
             certifications: getValue("certifications"),
             objective: getSelectedLabel("reportObjective"),
@@ -1373,7 +1408,7 @@
         function renderReport(payload, response) {
           var report = response.report || response;
           var provider = report.sourceType || report.providerLabel || report.dataSourceLabel || "Rule Engine Preview";
-          var riskText = report.riskLevel || "Medium";
+          var riskText = Number.isFinite(Number(report.opportunityScore)) ? report.opportunityScore + "/100" : report.riskLevel || "Medium";
 
           if (outputLabel) outputLabel.textContent = "Generated Report Output";
           if (providerLabel) providerLabel.textContent = provider;
@@ -1383,51 +1418,63 @@
             outputIntro.textContent =
               "This section now shows the structured report returned by TradeAI for the submitted form.";
           }
-          if (title) title.textContent = report.reportTitle || payload.productName + " trade readiness report";
+          if (title) title.textContent = report.reportTitle || payload.productName + " export opportunity report";
           if (summary) {
-            summary.textContent = report.opportunitySummary || "Trade readiness guidance generated.";
+            summary.textContent = report.confidenceNotice || report.demandReason || "Export opportunity guidance generated.";
           }
           if (score) score.textContent = riskText;
-          if (demand) demand.textContent = report.opportunitySummary || "Process summary unavailable.";
+          if (demand) demand.textContent = report.marketPotential || report.demandReason || "Market potential unavailable.";
           if (demand && report.marketDemand) {
             demand.textContent = report.marketDemand.tradeValue
-              ? "Market demand: USD " + Number(report.marketDemand.tradeValue).toLocaleString("en-US") + " (" + (report.marketDemand.sourceLabel || "UN Comtrade") + "). " + (report.marketDemand.trend || "")
-              : "Market demand: live Comtrade value unavailable for this query. Source: " + (report.marketDemand.sourceLabel || "Rule Engine") + ".";
+              ? "Market demand: USD " + Number(report.marketDemand.tradeValue).toLocaleString("en-US") + " (" + (report.marketDemand.sourceName || report.marketDemand.sourceLabel || "UN Comtrade") + "). " + (report.marketDemand.trend || "")
+              : "Market demand: live Comtrade value unavailable for this query. Source: " + (report.marketDemand.sourceName || report.marketDemand.sourceLabel || "Rule Engine") + ".";
           }
-          if (competition) competition.textContent = report.paymentRisk || "Payment guidance unavailable.";
-          if (risk) risk.textContent = report.riskLevel || "Risk level unavailable.";
-          if (corridor) corridor.textContent = payload.direction === "import_into_india" ? payload.targetCountry + " to India" : "India to " + payload.targetCountry;
-          if (buyerInsight) buyerInsight.textContent = report.incotermsGuidance || "Incoterms guidance unavailable.";
-          if (hsNote) hsNote.textContent = report.hsCodeOrCategory || "Verify HS category with CHA/customs expert.";
-          renderActionList(report.recommendations);
+          if (competition) competition.textContent = report.demandReason || "Demand reason unavailable.";
+          if (risk) risk.textContent = (report.riskFlags || []).slice(0, 2).join(" ") || "Risk flags unavailable.";
+          if (corridor) corridor.textContent = payload.direction === "import_into_india" ? report.targetCountry + " to India" : (report.originCountry || "India") + " to " + report.targetCountry;
+          if (buyerInsight) buyerInsight.textContent = report.paymentTermSuggestion?.note || "Payment guidance unavailable.";
+          if (hsNote) hsNote.textContent = report.productInterpretation?.notes || report.hsCodeOrCategory || "Verify HS category with CHA/customs expert.";
+          renderActionList(report.recommendedNextActions || report.suggestedNextActions || report.recommendations);
           if (details) {
             details.innerHTML =
+              "<p><strong>Generated at:</strong> " + escapeHtml(report.generatedAt || "") + "</p>" +
+              "<p><strong>Source date:</strong> " + escapeHtml(report.sourceDate || "Not provided") + "</p>" +
+              "<p><strong>Confidence:</strong> " + escapeHtml(report.confidenceScore ? report.confidenceScore + "/100" : "Not scored") + "</p>" +
               "<p><strong>Shipment size:</strong> " + escapeHtml(report.shipmentSize || payload.shipmentSize || "sample") + "</p>" +
-              "<p><strong>Buyer/supplier status:</strong> " + escapeHtml(report.partnerStatus || payload.partnerStatus || "new") + "</p>" +
-              formatList("Checklist", report.checklist) +
+              "<p><strong>Capacity / MOQ:</strong> " + escapeHtml(report.monthlyCapacity || payload.monthlyCapacity || "Not provided") + "</p>" +
+              "<p><strong>Price range:</strong> " + escapeHtml(report.priceRange || payload.priceRange || "Not provided") + "</p>" +
+              formatList("Country ranking", (report.countryRanking || []).map(function (item) {
+                return item.rank + ". " + item.country + " - " + item.opportunityScore + "/100 - " + (item.label || item.sourceLabel || "Derived analysis");
+              })) +
               formatList("Documents", report.documents) +
               formatList("Compliance notes", report.complianceNotes) +
               "<h4>Market demand</h4><p>" + escapeHtml(report.marketDemand && report.marketDemand.tradeValue ? "USD " + Number(report.marketDemand.tradeValue).toLocaleString("en-US") + " | " + (report.marketDemand.trend || "") : "Live Comtrade demand unavailable for this query.") + "</p>" +
-              "<p><strong>Market demand source:</strong> " + escapeHtml(report.marketDemand?.sourceLabel || "Rule Engine") + "</p>" +
+              "<p><strong>Market demand label:</strong> " + escapeHtml(report.marketDemand?.label || "Sample or unavailable") + "</p>" +
+              "<p><strong>Market demand source:</strong> " + escapeHtml(report.marketDemand?.sourceName || report.marketDemand?.sourceLabel || "Rule Engine") + "</p>" +
+              "<p><strong>Market limitation:</strong> " + escapeHtml(report.marketDemand?.limitations || "") + "</p>" +
               "<h4>Tariff guidance</h4><p>" + escapeHtml(report.tariffGuidance?.note || "No live tariff API is configured. Verify exact duty with official sources.") + "</p>" +
-              "<p><strong>Tariff source:</strong> " + escapeHtml(report.tariffGuidance?.sourceLabel || "Curated guidance - not live tariff API") + "</p>" +
+              "<p><strong>Tariff label:</strong> " + escapeHtml(report.tariffGuidance?.label || "Sample or unavailable") + "</p>" +
+              "<p><strong>Tariff source:</strong> " + escapeHtml(report.tariffGuidance?.sourceName || report.tariffGuidance?.sourceLabel || "Curated guidance - not live tariff API") + "</p>" +
               "<h4>Payment term suggestion</h4><p>" + escapeHtml(report.paymentTermSuggestion?.note || "") + "</p>" +
               "<h4>Incoterm suggestion</h4><p>" + escapeHtml(report.incotermSuggestion?.note || "") + "</p>" +
-              "<h4>Logistics / shipping note</h4><p>" + escapeHtml(report.logisticsNotes || "") + "</p>" +
-              formatList("Customs clearance checklist", report.customsSteps) +
+              "<h4>Logistics / shipping note</h4><p>" + escapeHtml(report.logisticsGuidance?.note || report.logisticsNotes || "") + "</p>" +
+              formatList("Source summary", (report.sourceSummary || []).map(function (item) {
+                return item.field + ": " + item.label + " | " + item.sourceName + " | " + item.sourceDate + " | " + item.limitation;
+              })) +
+              formatList("Risk flags", report.riskFlags) +
               "<p><strong>Disclaimer:</strong> " + escapeHtml(report.disclaimer || "") + "</p>";
           }
           if (reportSaveActions) reportSaveActions.hidden = !response.saved;
 
           try {
             localStorage.setItem("tradeai_selected_product", report.productName || payload.productName);
-            localStorage.setItem("tradeai_selected_country", report.country || payload.targetCountry);
-            localStorage.setItem("tradeai_selected_hsCode", report.hsCodeOrCategory || payload.hsCodeOrCategory);
+            localStorage.setItem("tradeai_selected_country", report.targetCountry || report.country || payload.targetCountry);
+            localStorage.setItem("tradeai_selected_hsCode", report.hsCode || report.hsCodeOrCategory || payload.hsCodeOrCategory);
             localStorage.setItem("tradeai_selected_shipmentSize", report.shipmentSize || payload.shipmentSize);
             localStorage.setItem("tradeai_selected_partnerStatus", report.partnerStatus || payload.partnerStatus);
             localStorage.setItem(
               "tradeai_latest_report_prompt",
-              "Explain this TradeAI report: " + (report.reportTitle || "") + ". Shipment size: " + (report.shipmentSize || payload.shipmentSize) + ". Buyer/supplier status: " + (report.partnerStatus || payload.partnerStatus) + ". " + (report.opportunitySummary || "")
+              "Explain this TradeAI report: " + (report.reportTitle || "") + ". Target country: " + (report.targetCountry || payload.targetCountry) + ". " + (report.confidenceNotice || "")
             );
           } catch (error) {}
 
@@ -1454,7 +1501,7 @@
           setLoading(true);
 
           try {
-            var response = await window.TradeAI.api.reports.tradeReadiness(payload);
+            var response = await window.TradeAI.api.reports.createOpportunity(payload);
             renderReport(payload, response);
 
             if (!hasAuthenticatedSession()) {

@@ -43,13 +43,17 @@ const paginationQuery = z.object({
     sort: z.string().trim().max(40).optional(),
 });
 const publicRegistrationRoles = ["explorer", "exporter", "importer", "consultant", "sme"];
+const publicRegistrationRole = z.preprocess((value) => {
+    const role = typeof value === "string" ? value.trim().toLowerCase() : "";
+    return publicRegistrationRoles.includes(role) ? role : "explorer";
+}, z.enum(publicRegistrationRoles));
 
 const authRegisterSchema = z.object({
     body: z.object({
         name: z.string().trim().min(2).max(80),
         email: z.string().trim().email().max(120),
         company: z.string().trim().max(120).optional().default(""),
-        role: z.enum(publicRegistrationRoles),
+        role: publicRegistrationRole.optional().default("explorer"),
         password: z.string().min(8).max(128),
         signupSource: z.string().trim().max(120).optional().default(""),
         signupIntent: z.string().trim().max(120).optional().default(""),
@@ -503,13 +507,65 @@ const tradeDataQuerySchema = z.object({
 });
 
 const copilotAskSchema = z.object({
-    body: z.object({
-        prompt: z.string().trim().min(3).max(2000),
-        filters: z
-            .record(z.string(), z.union([z.string().max(160), z.number(), z.boolean()]))
-            .optional()
-            .default({}),
-    }),
+    body: z
+        .object({
+            prompt: z.string().trim().min(3).max(2000).optional(),
+            question: z.string().trim().min(3).max(2000).optional(),
+            productName: z.string().trim().max(180).optional().default(""),
+            product: z.string().trim().max(180).optional().default(""),
+            targetCountry: z.string().trim().max(120).optional().default(""),
+            country: z.string().trim().max(120).optional().default(""),
+            hsCode: z.string().trim().max(20).optional().default(""),
+            filters: z
+                .record(z.string(), z.union([z.string().max(160), z.number(), z.boolean()]))
+                .optional()
+                .default({}),
+        })
+        .refine((body) => Boolean(body.prompt || body.question), {
+            message: "Prompt or question is required",
+            path: ["prompt"],
+        }),
+});
+
+const complianceAnswerSchema = z.object({
+    body: z
+        .object({
+            question: z.string().trim().min(3).max(2000).optional(),
+            prompt: z.string().trim().min(3).max(2000).optional(),
+            productName: z.string().trim().max(180).optional().default(""),
+            product: z.string().trim().max(180).optional().default(""),
+            hsCode: z.string().trim().max(20).optional().default(""),
+            originCountry: z.string().trim().max(80).optional().default("India"),
+            origin: z.string().trim().max(80).optional().default(""),
+            destinationCountry: z.string().trim().max(80).optional().default(""),
+            targetCountry: z.string().trim().max(80).optional().default(""),
+            country: z.string().trim().max(80).optional().default(""),
+            tradeDirection: z.enum(["export", "import", "both"]).optional().default("export"),
+            direction: z.string().trim().max(20).optional().default(""),
+            material: z.string().trim().max(120).optional().default(""),
+            composition: z.string().trim().max(120).optional().default(""),
+            function: z.string().trim().max(120).optional().default(""),
+            form: z.string().trim().max(120).optional().default(""),
+            endUse: z.string().trim().max(120).optional().default(""),
+            productAttributes: z
+                .object({
+                    material: z.string().trim().max(120).optional().default(""),
+                    composition: z.string().trim().max(120).optional().default(""),
+                    function: z.string().trim().max(120).optional().default(""),
+                    form: z.string().trim().max(120).optional().default(""),
+                    endUse: z.string().trim().max(120).optional().default(""),
+                })
+                .optional()
+                .default({}),
+        })
+        .refine((body) => Boolean(body.question || body.prompt), {
+            message: "Question or prompt is required",
+            path: ["question"],
+        })
+        .refine((body) => !body.hsCode || /^(?:\d{2}|\d{4}|\d{6}|\d{8}|\d{10})$/.test(body.hsCode.replace(/\s+/g, "")), {
+            message: "HS code must be 2, 4, 6, 8, or 10 digits",
+            path: ["hsCode"],
+        }),
 });
 
 export {
@@ -523,6 +579,7 @@ export {
     buyerParamsSchema,
     buyerQuerySchema,
     buyerUpdateSchema,
+    complianceAnswerSchema,
     copilotAskSchema,
     dealCreateSchema,
     dealParamsSchema,

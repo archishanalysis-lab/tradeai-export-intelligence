@@ -1,12 +1,16 @@
 import Buyer from "../models/Buyer.js";
 import AnalyticsEvent from "../models/AnalyticsEvent.js";
 import AiReport from "../models/AiReport.js";
+import AuditLog from "../models/AuditLog.js";
 import CompanyProfile from "../models/CompanyProfile.js";
 import Contact from "../models/Contact.js";
 import KycDocument from "../models/KycDocument.js";
 import Inquiry from "../models/Inquiry.js";
+import Payment from "../models/Payment.js";
 import Product from "../models/Product.js";
+import Report from "../models/Report.js";
 import ReportRequest from "../models/ReportRequest.js";
+import Subscription from "../models/Subscription.js";
 import User from "../models/User.js";
 import { refreshCompanyReputation } from "../services/reputationService.js";
 
@@ -344,6 +348,83 @@ const listAdminReports = async (req, res, next) => {
     }
 };
 
+const listAdminBilling = async (req, res, next) => {
+    try {
+        const [payments, subscriptions, reportUsage, failedReports, supportRequests, auditLogs] = await Promise.all([
+            Payment.find()
+                .populate("user", "name email role status")
+                .select("-rawPayload")
+                .sort({ createdAt: -1 })
+                .limit(100)
+                .lean(),
+            Subscription.find()
+                .select("organizationId plan status billingStatus provider currentPeriodEnd billingCycle latestOrderId usage createdAt updatedAt")
+                .sort({ updatedAt: -1 })
+                .limit(100)
+                .lean(),
+            Report.aggregate([
+                {
+                    $group: {
+                        _id: {
+                            organizationId: "$organizationId",
+                            reportType: "$reportType",
+                        },
+                        count: { $sum: 1 },
+                        latestReportAt: { $max: "$createdAt" },
+                    },
+                },
+                { $sort: { latestReportAt: -1 } },
+                { $limit: 100 },
+            ]),
+            ReportRequest.find({ status: { $in: ["failed", "rejected"] } })
+                .select("name email company productName hsCode targetCountry status source createdAt updatedAt")
+                .sort({ updatedAt: -1 })
+                .limit(50)
+                .lean(),
+            Contact.find({
+                $or: [
+                    { interest: /refund|cancel|billing|support/i },
+                    { subject: /refund|cancel|billing|support/i },
+                    { message: /refund|cancel|billing|support/i },
+                    { feedbackType: "Pricing" },
+                ],
+            })
+                .select("name email company feedbackType priority subject interest status createdAt updatedAt reviewedAt")
+                .sort({ updatedAt: -1 })
+                .limit(50)
+                .lean(),
+            AuditLog.find({
+                action: {
+                    $in: [
+                        "billing.checkout.created",
+                        "billing.checkout.failed",
+                        "billing.payment.verified",
+                        "billing.payment.verification_failed",
+                        "billing.subscription.cancelled",
+                        "billing.webhook.plan_activated",
+                        "billing.webhook.payment_failed",
+                    ],
+                },
+            })
+                .populate("user", "name email role status")
+                .sort({ createdAt: -1 })
+                .limit(100)
+                .lean(),
+        ]);
+
+        res.json({
+            payments,
+            subscriptions,
+            reportUsage,
+            failedReports,
+            supportRequests,
+            auditLogs,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 const csvCell = (value) => {
     const text = value === undefined || value === null ? "" : String(value);
     return `"${text.replace(/"/g, '""')}"`;
@@ -426,6 +507,7 @@ export {
     listContactFeedback,
     listCompanyProfiles,
     listAdminBuyers,
+    listAdminBilling,
     listAdminInquiries,
     listAdminProducts,
     listAdminReports,

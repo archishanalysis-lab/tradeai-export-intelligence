@@ -1,5 +1,13 @@
+import crypto from "crypto";
 import mongoose from "mongoose";
 import OpenAI from "openai";
+
+// RESPONSIBILITIES (to be decomposed - see docs/REPORT_REFACTOR_PLAN.md)
+// 1. AI report generation (OpenAI calls, prompt construction)
+// 2. Rule-engine / demo fallback output
+// 3. CSV and plain-text export formatting
+// 4. Saved-report limit enforcement
+// 5. Response formatting and error normalization
 
 import AiReport from "../models/AiReport.js";
 import Report from "../models/Report.js";
@@ -162,7 +170,7 @@ const getReportData = (report = {}) => report.reportData || {};
 
 const formatSavedReportText = (report = {}) => {
     const data = getReportData(report);
-    if (data.reportTitle) {
+    if (data.reportTitle && data.reportType !== "export-opportunity") {
         return [
             data.reportTitle,
             "",
@@ -202,7 +210,11 @@ const formatSavedReportText = (report = {}) => {
         ].join("\n");
     }
 
-    const actions = Array.isArray(data.suggestedNextActions) ? data.suggestedNextActions : [];
+    const actions = Array.isArray(data.recommendedNextActions)
+        ? data.recommendedNextActions
+        : Array.isArray(data.suggestedNextActions)
+          ? data.suggestedNextActions
+          : [];
     const generatedDate = report.createdAt
         ? new Date(report.createdAt).toISOString().slice(0, 10)
         : new Date().toISOString().slice(0, 10);
@@ -212,20 +224,31 @@ const formatSavedReportText = (report = {}) => {
         : String(data.complianceNotes || "Validate HS code, destination documentation and buyer requirements.");
 
     return [
-        "TradeAI Export Opportunity Report",
+        data.reportTitle || "TradeAI Export Opportunity Report",
         "",
         `Product: ${report.productName || data.productName || "Not provided"}`,
         `HS Code: ${report.hsCode || data.hsCode || "Not provided"}`,
         `Source Country: ${report.originCountry || data.sourceCountry || "India"}`,
         `Target Country: ${report.targetCountry || data.targetCountry || "Not provided"}`,
-        `Generated Date: ${generatedDate}`,
+        `Generated Date: ${data.generatedAt ? new Date(data.generatedAt).toISOString().slice(0, 10) : generatedDate}`,
+        `Source Date: ${data.sourceDate || "Not provided"}`,
         `Data Label: ${sourceLabel}`,
+        `Confidence: ${Number.isFinite(Number(data.confidenceScore)) ? `${data.confidenceScore}/100` : "Not scored"}`,
         report.isDemo ? "Important: Demo intelligence, sample data, coverage expanding. Not live verified trade data." : null,
         "",
         `Opportunity Score: ${Number.isFinite(Number(data.opportunityScore)) ? `${data.opportunityScore}/100` : "Not scored"}`,
+        data.confidenceNotice ? `Confidence Notice: ${data.confidenceNotice}` : null,
         "",
         "Demand Summary",
         data.demandReason || data.marketPotential || "Demand summary unavailable.",
+        data.marketDemand?.limitations ? `Limitation: ${data.marketDemand.limitations}` : null,
+        "",
+        "Country Ranking",
+        Array.isArray(data.countryRanking) && data.countryRanking.length
+            ? data.countryRanking
+                  .map((item) => `- ${item.rank}. ${item.country}: ${item.opportunityScore}/100 (${item.label || item.sourceLabel || "Derived analysis"})`)
+                  .join("\n")
+            : "- Country ranking unavailable.",
         "",
         "Buyer / Distributor Guidance",
         data.buyerType || "Importer, distributor and category buyer guidance unavailable.",
@@ -233,19 +256,83 @@ const formatSavedReportText = (report = {}) => {
         "Compliance Notes",
         complianceNotes,
         "",
+        "Source Summary",
+        Array.isArray(data.sourceSummary) && data.sourceSummary.length
+            ? data.sourceSummary
+                  .map((item) => `- ${item.field}: ${item.label} | ${item.sourceName} | ${item.sourceDate} | ${item.limitation}`)
+                  .join("\n")
+            : "- Source summary unavailable.",
+        "",
         "Suggested Next Actions",
         actions.length ? actions.map((item) => `- ${item}`).join("\n") : "- Validate buyer, documents and landed cost before action.",
+        "",
+        `Disclaimer: ${data.disclaimer || TRADE_READINESS_DISCLAIMER}`,
     ]
         .filter((line) => line !== null)
         .join("\n");
 };
 
-const saveGeneratedReportForUser = async ({ userId, organizationId, requestBody, report, providerLabel }) => {
+const normalizeIdempotencyKey = (value = "") =>
+    String(value || "")
+        .trim()
+        .replace(/[^a-zA-Z0-9:_-]/g, "")
+        .slice(0, 128);
+
+const buildReportIdempotencyKey = ({ req, userId, reportType, payload }) => {
+    const explicitKey = normalizeIdempotencyKey(
+        req.get?.("Idempotency-Key") || req.body?.idempotencyKey || req.body?.requestId,
+    );
+
+    if (explicitKey) {
+        return explicitKey;
+    }
+
+    const stablePayload = JSON.stringify({
+        userId: String(userId || ""),
+        reportType,
+        productName: payload.productName || payload.product || "",
+        hsCode: payload.hsCode || payload.hsCodeOrCategory || "",
+        originCountry: payload.originCountry || payload.sourceCountry || "India",
+        targetCountry: payload.targetCountry || payload.country || "",
+        targetCountries: payload.targetCountries || [],
+        objective: payload.objective || payload.reportObjective || "",
+        monthlyCapacity: payload.monthlyCapacity || "",
+        moq: payload.moq || payload.minimumOrderQuantity || "",
+        priceRange: payload.priceRange || "",
+    });
+
+    return crypto.createHash("sha256").update(stablePayload).digest("hex").slice(0, 40);
+};
+
+const saveGeneratedReportForUser = async ({
+    userId,
+    organizationId,
+    requestBody,
+    report,
+    providerLabel,
+    reportType,
+    idempotencyKey,
+}) => {
     if (!isValidObjectId(userId)) {
         return null;
     }
 
     try {
+        const normalizedReportType = reportType || (report.reportTitle ? "trade-readiness" : "export-opportunity");
+        const normalizedIdempotencyKey = normalizeIdempotencyKey(idempotencyKey);
+
+        if (normalizedIdempotencyKey) {
+            const existingReport = await Report.findOne({
+                userId,
+                reportType: normalizedReportType,
+                idempotencyKey: normalizedIdempotencyKey,
+            });
+
+            if (existingReport) {
+                return existingReport;
+            }
+        }
+
         return await Report.create({
             userId,
             organizationId: isValidObjectId(organizationId) ? organizationId : undefined,
@@ -254,8 +341,9 @@ const saveGeneratedReportForUser = async ({ userId, organizationId, requestBody,
             targetCountry: String(requestBody.targetCountry || requestBody.country || "").trim(),
             originCountry: String(requestBody.originCountry || requestBody.sourceCountry || "India").trim(),
             businessType: String(requestBody.businessType || "").trim(),
-            reportType: report.reportTitle ? "trade-readiness" : "export-opportunity",
+            reportType: normalizedReportType,
             sourceDataType: String(report.sourceType || report.dataSourceLabel || providerLabel || "sample/manual").trim(),
+            idempotencyKey: normalizedIdempotencyKey || undefined,
             reportData: {
                 ...report,
                 providerLabel,
@@ -267,6 +355,14 @@ const saveGeneratedReportForUser = async ({ userId, organizationId, requestBody,
             isDemo: Boolean(report.isDemo),
         });
     } catch (error) {
+        if (error?.code === 11000 && idempotencyKey) {
+            return Report.findOne({
+                userId,
+                reportType: reportType || (report.reportTitle ? "trade-readiness" : "export-opportunity"),
+                idempotencyKey: normalizeIdempotencyKey(idempotencyKey),
+            });
+        }
+
         logNonProductionError("Generated report save failed:", error);
         return null;
     }
@@ -799,6 +895,236 @@ const generateWithOpenAI = async (payload) => {
     });
 };
 
+const normalizeHsCodeInput = (value = "") => String(value || "").replace(/\s+/g, "").trim();
+
+const expandCandidateCountries = (value, fallbackCountry = "") => {
+    const rawCountries = Array.isArray(value)
+        ? value
+        : String(value || "")
+              .split(",")
+              .map((item) => item.trim())
+              .filter(Boolean);
+    const normalized = rawCountries
+        .map((item) => {
+            const key = String(item || "").trim().toLowerCase();
+            const countryMap = {
+                uae: "UAE",
+                "united-arab-emirates": "UAE",
+                "united arab emirates": "UAE",
+                kenya: "Kenya",
+                tanzania: "Tanzania",
+                uganda: "Uganda",
+                rwanda: "Rwanda",
+                oman: "Oman",
+                qatar: "Qatar",
+                china: "China",
+                "saudi-arabia": "Saudi Arabia",
+                "saudi arabia": "Saudi Arabia",
+                saudi: "Saudi Arabia",
+                ksa: "Saudi Arabia",
+                gulf: ["UAE", "Saudi Arabia", "Oman", "Qatar"],
+                "east-africa": ["Kenya", "Tanzania", "Uganda", "Rwanda"],
+            };
+            return countryMap[key] || item;
+        })
+        .flat()
+        .map((item) => String(item || "").trim())
+        .filter(Boolean);
+
+    if (normalized.length) {
+        return Array.from(new Set(normalized));
+    }
+
+    return fallbackCountry ? [fallbackCountry] : [];
+};
+
+const buildSourceEntry = ({ field, label, sourceName, sourceType, sourceDate, confidence, limitation }) => ({
+    field,
+    label,
+    sourceName,
+    sourceType,
+    sourceDate,
+    confidence,
+    limitation,
+});
+
+const sourceDateForLabel = (label = "") => {
+    if (/comtrade/i.test(label)) return "Latest available period returned by UN Comtrade";
+    if (/curated|rule|master/i.test(label)) return "Reviewed June 2026";
+    if (/ai/i.test(label)) return "Generated at request time";
+    return "Unavailable";
+};
+
+const buildExportOpportunityReportData = ({
+    requestBody,
+    enrichedReport,
+    countryFit,
+    targetCountry,
+    candidateCountries,
+    sourceType,
+}) => {
+    const generatedAt = new Date().toISOString();
+    const hsCode = normalizeHsCodeInput(requestBody.hsCode || requestBody.hsCodeOrCategory);
+    const sourceCountry = String(requestBody.originCountry || requestBody.sourceCountry || "India").trim();
+    const direction = normalizeDirection(requestBody.direction);
+    const countryRanking = (countryFit?.ranking || enrichedReport.countryFit?.ranking || []).slice(0, 5);
+    const marketDemandLabel = enrichedReport.marketDemand?.sourceLabel || countryFit?.dataSourceLabel || "Rule Engine";
+    const hasLiveDemand = marketDemandLabel === "UN Comtrade" && Boolean(enrichedReport.marketDemand?.tradeValue);
+    const confidenceScore = Number(enrichedReport.marketDemand?.confidenceScore || countryFit?.confidenceScore || 60);
+    const sourceSummary = [
+        buildSourceEntry({
+            field: "marketDemand",
+            label: hasLiveDemand ? "Live data" : "Sample or unavailable",
+            sourceName: marketDemandLabel,
+            sourceType: hasLiveDemand ? "api-backed" : "unavailable-or-derived",
+            sourceDate: hasLiveDemand ? enrichedReport.marketDemand?.period || sourceDateForLabel(marketDemandLabel) : "Unavailable",
+            confidence: hasLiveDemand ? confidenceScore : Math.min(confidenceScore, 65),
+            limitation: hasLiveDemand
+                ? "Historical trade-data signal only; not a buyer list or demand guarantee."
+                : "Live Comtrade demand was unavailable for this query; ranking uses derived rule-engine signals.",
+        }),
+        buildSourceEntry({
+            field: "hsCodeInterpretation",
+            label: hsCode ? "Derived analysis" : "Sample or unavailable",
+            sourceName: hsCode ? "TradeAI HS-code interpretation" : "HS code not provided",
+            sourceType: hsCode ? "derived-analysis" : "unavailable",
+            sourceDate: generatedAt,
+            confidence: hsCode ? 70 : 45,
+            limitation: "Working HS interpretation only. Verify classification with CHA/customs expert.",
+        }),
+        buildSourceEntry({
+            field: "countryRanking",
+            label: hasLiveDemand ? "Live data + Derived analysis" : "Derived analysis",
+            sourceName: countryFit?.dataSourceLabel || "TradeAI Country Fit Rule Engine",
+            sourceType: hasLiveDemand ? "api-backed-plus-rule-engine" : "curated-rule-engine",
+            sourceDate: hasLiveDemand ? sourceDateForLabel("UN Comtrade") : "Reviewed June 2026",
+            confidence: countryFit?.confidenceScore || confidenceScore,
+            limitation: "Ranking combines available demand signals with rule-engine risk/readiness scoring.",
+        }),
+        buildSourceEntry({
+            field: "complianceDocumentsLogisticsPayment",
+            label: "Master data",
+            sourceName: "TradeAI curated master data and corridor guidance",
+            sourceType: "curated-rule-engine",
+            sourceDate: "Reviewed June 2026",
+            confidence: 65,
+            limitation: "Decision-support only. Verify current requirements with official authorities.",
+        }),
+        buildSourceEntry({
+            field: "narrativeGuidance",
+            label: sourceType,
+            sourceName: sourceType === "AI-generated guidance" ? "OpenAI via TradeAI backend" : "TradeAI Rule Engine",
+            sourceType: sourceType === "AI-generated guidance" ? "ai-generated" : "derived-analysis",
+            sourceDate: generatedAt,
+            confidence: sourceType === "AI-generated guidance" ? 60 : 65,
+            limitation: "Narrative guidance is not legal, customs, banking or financial advice.",
+        }),
+    ];
+
+    return {
+        reportType: "export-opportunity",
+        reportTitle: `${requestBody.productName || "Selected product"} Export Opportunity Report`,
+        generatedAt,
+        sourceDate: "Reviewed June 2026",
+        productName: requestBody.productName || "",
+        hsCode,
+        hsCodeOrCategory: hsCode || "Not provided",
+        objective: requestBody.objective || requestBody.reportObjective || "Market discovery",
+        direction,
+        originCountry: sourceCountry,
+        sourceCountry,
+        targetCountry,
+        country: targetCountry,
+        candidateCountries,
+        monthlyCapacity: requestBody.monthlyCapacity || "",
+        moq: requestBody.moq || requestBody.minimumOrderQuantity || "",
+        priceRange: requestBody.priceRange || "",
+        certifications: normalizeList(requestBody.certifications),
+        businessDetails: requestBody.businessDetails || requestBody.message || "",
+        opportunityScore: enrichedReport.opportunityScore,
+        confidenceScore,
+        confidenceNotice: hasLiveDemand
+            ? "Medium confidence: uses available UN Comtrade demand signal plus rule-engine readiness checks."
+            : "Low-to-medium confidence: live demand data was unavailable, so TradeAI used derived rule-engine guidance.",
+        productInterpretation: {
+            label: hsCode ? "Derived analysis" : "Sample or unavailable",
+            category: enrichedReport.productCategory?.category || enrichedReport.productCategory || "General goods",
+            hsCodeStatus: hsCode ? "Working HS code supplied" : "HS code missing",
+            notes: hsCode
+                ? `Use HS ${hsCode} as a working classification and verify before quoting.`
+                : "Add a numeric HS code to improve demand comparison and classification confidence.",
+        },
+        countryRanking: countryRanking.map((item) => ({
+            country: item.country,
+            rank: item.rank,
+            opportunityScore: item.finalScore,
+            confidenceScore: item.confidenceScore,
+            tradeValue: item.tradeValue ?? null,
+            trend: item.trend || "Not available",
+            sourceLabel: item.dataSourceLabel || item.sourceLabel || "Rule Engine",
+            label: item.dataSourceLabel === "UN Comtrade" ? "Live data + Derived analysis" : "Derived analysis",
+            limitations: item.dataSourceLabel === "UN Comtrade"
+                ? "Historical trade-data signal; not current buyer demand."
+                : "Rule-engine score because live demand was unavailable.",
+            riskFlags: item.risks || [],
+            explanation: item.explanation || [],
+        })),
+        marketDemand: {
+            ...enrichedReport.marketDemand,
+            label: hasLiveDemand ? "Live data" : "Sample or unavailable",
+            sourceName: marketDemandLabel,
+            sourceDate: hasLiveDemand ? enrichedReport.marketDemand?.period || sourceDateForLabel(marketDemandLabel) : "Unavailable",
+            limitations: hasLiveDemand
+                ? "UN Comtrade is a historical trade-data signal, not a guarantee of current demand."
+                : "Live market-demand value unavailable for this query.",
+        },
+        tariffGuidance: {
+            ...enrichedReport.tariffGuidance,
+            label: "Sample or unavailable",
+            sourceName: enrichedReport.tariffGuidance?.sourceLabel || "Curated guidance - not live tariff API",
+            sourceDate: "Unavailable",
+            limitations: "No live tariff API is configured. Verify exact duties, taxes and exemptions with official sources.",
+        },
+        complianceChecklist: {
+            ...enrichedReport.complianceChecklist,
+            label: "Master data",
+            sourceName: enrichedReport.complianceChecklist?.sourceLabel || "TradeAI curated guidance",
+            sourceDate: "Reviewed June 2026",
+        },
+        documents: enrichedReport.complianceChecklist?.documents || enrichedReport.documents || [],
+        complianceNotes: Array.isArray(enrichedReport.complianceNotes)
+            ? enrichedReport.complianceNotes
+            : normalizeList(enrichedReport.complianceNotes),
+        logisticsGuidance: {
+            ...enrichedReport.logisticsGuidance,
+            label: enrichedReport.logisticsGuidance?.sourceLabel === "Curated guidance" ? "Master data" : "Derived analysis",
+            sourceDate: "Reviewed June 2026",
+        },
+        paymentTermSuggestion: {
+            ...enrichedReport.paymentTermSuggestion,
+            label: "Derived analysis",
+            sourceDate: generatedAt,
+        },
+        incotermSuggestion: {
+            ...enrichedReport.incotermSuggestion,
+            label: "Derived analysis",
+            sourceDate: generatedAt,
+        },
+        riskFlags: [
+            ...(enrichedReport.complianceChecklist?.riskNotes || []),
+            ...(hasLiveDemand ? [] : ["Live market-demand data unavailable for this query."]),
+            "Verify buyer identity, payment terms, HS code, tariff and compliance before spending on market entry.",
+        ],
+        recommendedNextActions: enrichedReport.suggestedNextActions || [],
+        suggestedNextActions: enrichedReport.suggestedNextActions || [],
+        sourceSummary,
+        sourceType: enrichedReport.dataSourceLabel,
+        dataSourceLabel: enrichedReport.dataSourceLabel,
+        isDemo: !hasLiveDemand,
+        disclaimer: TRADE_READINESS_DISCLAIMER,
+    };
+};
+
 const buildOpportunityReport = async ({
     productName,
     hsCode,
@@ -928,69 +1254,162 @@ const createOpportunityReport = async (req, res, next) => {
         const {
             productName,
             product,
-            hsCode = "",
+            hsCode: rawHsCode = "",
+            hsCodeOrCategory = "",
             originCountry = "India",
             targetCountry,
+            country,
+            targetCountries,
             businessType = "",
             monthlyCapacity = "",
+            moq = "",
+            minimumOrderQuantity = "",
             priceRange = "",
             certifications = "",
+            objective = "",
+            businessDetails = "",
         } = req.body;
         const normalizedProduct = String(productName || product || "").trim();
-        const normalizedTargetCountry = String(targetCountry || "").trim();
+        const normalizedHsCode = normalizeHsCodeInput(rawHsCode || hsCodeOrCategory);
+        const candidateCountries = expandCandidateCountries(targetCountries, targetCountry || country);
+        const normalizedTargetCountry = String(targetCountry || candidateCountries[0] || country || "").trim();
+        const userId = getAuthenticatedUserId(req);
+        const isAuthenticated = isValidObjectId(userId);
 
         if (!normalizedProduct || !normalizedTargetCountry) {
             res.status(400);
             throw new Error("Product name and target country are required.");
         }
 
-        await consumeUsageLimit(req, "reports");
-
-        const subscription = await Subscription.findOne({ organizationId: req.user.organizationId });
-
-        if ((subscription?.aiCredits ?? 10) <= 0) {
-            res.status(402);
-            throw new Error("AI credits exhausted. Upgrade your plan to generate more reports.");
+        if (normalizedHsCode && !/^\d{2,10}$/.test(normalizedHsCode)) {
+            res.status(422);
+            throw new Error("HS code must be numeric and between 2 and 10 digits.");
         }
+
+        const requestBody = {
+            ...req.body,
+            productName: normalizedProduct,
+            hsCode: normalizedHsCode,
+            originCountry,
+            targetCountry: normalizedTargetCountry,
+            targetCountries: candidateCountries,
+            country: normalizedTargetCountry,
+            businessType,
+            monthlyCapacity,
+            moq: moq || minimumOrderQuantity,
+            priceRange,
+            certifications,
+            objective,
+            businessDetails,
+        };
+        const idempotencyKey = isAuthenticated
+            ? buildReportIdempotencyKey({
+                  req,
+                  userId,
+                  reportType: "export-opportunity",
+                  payload: requestBody,
+              })
+            : "";
+
+        if (isAuthenticated && idempotencyKey) {
+            const existingReport = await Report.findOne({
+                userId,
+                reportType: "export-opportunity",
+                idempotencyKey,
+            }).lean();
+
+            if (existingReport) {
+                return res.status(200).json({
+                    success: true,
+                    report: existingReport.reportData,
+                    savedReportId: existingReport._id,
+                    saved: true,
+                    idempotentReplay: true,
+                    access: "authenticated",
+                    usage: {
+                        counted: false,
+                        reason: "idempotent-replay",
+                    },
+                });
+            }
+        }
+
+        if (isAuthenticated) {
+            await enforceSavedReportLimit(req, userId);
+            await consumeUsageLimit(req, "reports");
+        }
+
+        const countryFit = await buildComtradeRanking({
+            productName: normalizedProduct,
+            hsCode: normalizedHsCode,
+            sourceCountry: originCountry || "India",
+            targetCountries: candidateCountries,
+            flowCode: normalizeDirection(req.body.direction) === "import_into_india" ? "M" : "X",
+            filters: {
+                shipmentSize: req.body.shipmentSize || "small",
+                exporterExperience: req.body.experienceLevel || "beginner",
+                budgetLevel: req.body.budgetLevel || "medium",
+                direction: req.body.direction || "export_from_india",
+            },
+        });
+        const selectedTargetCountry =
+            countryFit.recommendedCountry && candidateCountries.includes(countryFit.recommendedCountry)
+                ? countryFit.recommendedCountry
+                : normalizedTargetCountry;
 
         const { answer, structuredReport, profile } = await buildOpportunityReport({
             productName: normalizedProduct,
-            hsCode,
+            hsCode: normalizedHsCode,
             originCountry,
-            targetCountry: normalizedTargetCountry,
+            targetCountry: selectedTargetCountry,
             businessType,
             monthlyCapacity,
             priceRange,
             certifications,
         });
 
-        const report = await AiReport.create({
-            organizationId: req.user.organizationId,
-            createdBy: req.user._id,
-            title: `${normalizedProduct} export opportunity: ${originCountry || "India"} to ${profile.label}`,
-            reportType: "export_opportunity",
-            prompt: `Generate export opportunity report for ${normalizedProduct} from ${originCountry || "India"} to ${profile.label}.`,
-            product: normalizedProduct,
-            hsCode,
-            originCountry,
+        const reportData = buildExportOpportunityReportData({
+            requestBody,
+            enrichedReport: {
+                ...structuredReport,
+                reportNarrative: answer,
+            },
+            countryFit,
             targetCountry: profile.label,
-            businessType,
-            monthlyCapacity,
-            priceRange,
-            certifications: normalizeList(certifications),
-            answer,
-            structuredReport,
-            suggestedActions: structuredReport.suggestedNextActions,
-            provider: "tradeai-rule-engine",
-            status: "generated",
+            candidateCountries,
+            sourceType: structuredReport.sourceType === "AI" ? "AI-generated guidance" : "Derived analysis",
         });
 
-        await Subscription.findOneAndUpdate(
-            { organizationId: req.user.organizationId },
-            { $inc: { aiCredits: -1 } },
-        );
+        const savedReport = isAuthenticated
+            ? await saveGeneratedReportForUser({
+                  userId,
+                  organizationId: req.user?.organizationId,
+                  requestBody: {
+                      ...requestBody,
+                      targetCountry: reportData.targetCountry,
+                  },
+                  report: reportData,
+                  providerLabel: reportData.sourceType,
+                  reportType: "export-opportunity",
+                  idempotencyKey,
+              })
+            : null;
 
-        res.status(201).json({ report });
+        res.status(201).json({
+            success: true,
+            report: reportData,
+            savedReportId: savedReport?._id || null,
+            saved: Boolean(savedReport),
+            idempotentReplay: false,
+            access: isAuthenticated ? "authenticated" : "guest-preview",
+            usage: {
+                counted: isAuthenticated,
+                feature: "reports",
+            },
+            upgradePrompt: isAuthenticated
+                ? "Paid plans unlock more reports, downloads, stored history and enhanced compliance action plans."
+                : "Register to save this report, enforce account limits and reopen it from My Reports.",
+        });
     } catch (error) {
         next(error);
     }
@@ -1167,7 +1586,7 @@ const getMyReports = async (req, res, next) => {
         }
 
         const reports = await Report.find({ userId })
-            .select("_id productName hsCode originCountry targetCountry createdAt isDemo reportData")
+            .select("_id productName hsCode originCountry targetCountry createdAt isDemo reportType sourceDataType reportData")
             .sort({ createdAt: -1 })
             .limit(20)
             .lean();

@@ -41,7 +41,16 @@ const userSchema = new mongoose.Schema(
         },
         plan: {
             type: String,
-            enum: ["guest", "free", "growth", "pro", "enterprise"],
+            enum: [
+                "guest",
+                "free",
+                "single_basic_report",
+                "detailed_assisted_report",
+                "monthly_pilot",
+                "growth",
+                "pro",
+                "enterprise",
+            ],
             default: "free",
         },
         subscriptionStatus: {

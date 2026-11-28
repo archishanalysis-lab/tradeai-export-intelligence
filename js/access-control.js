@@ -1,4 +1,8 @@
 (function () {
+  // OWNS: role-based UI visibility, public access modal logic
+  // OVERLAPS WITH: authGuard.js (protected page list), auth.js (dashboard path resolution)
+  // FUTURE: source protected page list and role checks from js/state/authState.js
+
   window.TradeAI = window.TradeAI || {};
 
   const storage = window.TradeAI.storage;
@@ -7,7 +11,18 @@
   const CHOICE_KEY = "tradeai_access_choice";
   const PROMPT_SEEN_KEY = "tradeai_access_prompt_seen_at";
   const PLAN_KEY = "tradeai_current_plan";
-  const PAID_PLANS = new Set(["growth", "pro", "premium_exporter", "verified_supplier", "ai_insights", "ai_pro", "enterprise"]);
+  const PAID_PLANS = new Set([
+    "single_basic_report",
+    "detailed_assisted_report",
+    "monthly_pilot",
+    "growth",
+    "pro",
+    "premium_exporter",
+    "verified_supplier",
+    "ai_insights",
+    "ai_pro",
+    "enterprise",
+  ]);
   const DASHBOARD_PATHS = {
     explorer: "dashboard.html",
     exporter: "dashboard.html",

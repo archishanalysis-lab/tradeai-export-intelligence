@@ -1,5 +1,7 @@
 const COMTRADE_API_ROOT = "https://comtradeapi.un.org";
 
+import { updateComtradeOperationalStatus } from "./comtradeOperationalStatus.js";
+
 const safeNumber = (value) => Number(value) || 0;
 
 const getComtradeApiKey = () =>
@@ -221,16 +223,9 @@ const buildComtradeUrl = ({
         period,
         maxRecords: String(limit),
         format: "json",
-        aggregateBy: "none",
         breakdownMode: "classic",
         includeDesc: "true",
     });
-
-    const apiKey = getComtradeApiKey();
-
-    if (apiKey) {
-        params.set("subscription-key", apiKey);
-    }
 
     return `${endpoint}?${params.toString()}`;
 };
@@ -301,6 +296,12 @@ const requestComtradePeriod = async ({
                 : `UN Comtrade request failed with status ${response.status}`,
         );
         error.status = response.status;
+        error.code =
+            response.status === 401 || response.status === 403
+                ? "INVALID_OR_UNAUTHORIZED_API_KEY"
+                : response.status === 429
+                ? "QUOTA_EXHAUSTED"
+                : "UPSTREAM_HTTP_ERROR";
         error.retryAfter = retryAfter;
         throw error;
     }
@@ -319,6 +320,11 @@ const fetchComtradeRecords = async ({
     allowSampleFallback = false,
 } = {}) => {
     if (!hasComtradeApiKey()) {
+        updateComtradeOperationalStatus({
+            operational: false,
+            lastStatus: "configuration_error",
+            lastErrorCategory: "COMTRADE_API_KEY_NOT_CONFIGURED",
+        });
         if (allowSampleFallback) {
             return buildFallbackResult(
                 { hsCode, reporterCode, partnerCode, flowCode, period, limit },
@@ -373,25 +379,63 @@ const fetchComtradeRecords = async ({
     }
 
     if (!rawRecords.length) {
+        const query = { hsCode, reporterCode, partnerCode, flowCode, period, limit };
         if (allowSampleFallback) {
+            updateComtradeOperationalStatus({
+                operational: false,
+                lastStatus: "fallback_demo",
+                lastErrorCategory: lastError?.code || (lastError ? "UPSTREAM_ERROR" : "NO_DATA_FOR_QUERY"),
+            });
             return buildFallbackResult(
-                { hsCode, reporterCode, partnerCode, flowCode, period, limit },
+                query,
                 lastError?.status === 429
                     ? "UN Comtrade rate limit reached"
                     : "UN Comtrade did not return usable records",
             );
         }
 
-        const emptyError = lastError || new Error("UN Comtrade did not return usable records for this query.");
-        emptyError.status = emptyError.status || 502;
-        throw emptyError;
+        if (!lastError) {
+            updateComtradeOperationalStatus({
+                operational: true,
+                lastStatus: "empty_result",
+                lastErrorCategory: "NO_DATA_FOR_QUERY",
+            });
+            return {
+                success: true,
+                source: "unavailable",
+                sourceLabel: "UN Comtrade returned no records for this valid query.",
+                classification: "unavailable",
+                fallback: false,
+                period: resolvedPeriod,
+                flowCode,
+                requested: query,
+                warnings: ["UN Comtrade accepted the request but returned no rows for this HS code, period and corridor."],
+                records: [],
+            };
+        }
+
+        updateComtradeOperationalStatus({
+            operational: false,
+            lastStatus: "upstream_error",
+            lastErrorCategory: lastError.code || "UPSTREAM_ERROR",
+        });
+        throw lastError;
     }
 
+    updateComtradeOperationalStatus({
+        operational: true,
+        lastStatus: "ok",
+        lastErrorCategory: "",
+    });
     return {
+        success: true,
         source: "live",
         sourceLabel: "UN Comtrade",
+        classification: "live_api",
+        fallback: false,
         period: resolvedPeriod,
         flowCode,
+        requested: { hsCode, reporterCode, partnerCode, flowCode, period, limit },
         records: rawRecords.map(normalizeRecord),
     };
 };

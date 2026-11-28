@@ -26,7 +26,7 @@ Required env vars:
 ```txt
 MONGO_URI=
 JWT_SECRET=
-FRONTEND_URL=https://your-vercel-app.vercel.app
+FRONTEND_URL=https://tradeai-export-intelligence.vercel.app
 COMTRADE_API_KEY=
 OPENAI_API_KEY=
 OPENAI_MODEL=gpt-4o-mini
@@ -38,8 +38,9 @@ CLOUDINARY_API_SECRET=
 After deploy, test:
 
 ```txt
-GET https://your-render-app.onrender.com/
-POST https://your-render-app.onrender.com/api/auth/login
+GET https://tradeai-export-intelligence-1.onrender.com/
+GET https://tradeai-export-intelligence-1.onrender.com/health
+POST https://tradeai-export-intelligence-1.onrender.com/api/auth/login
 ```
 
 ## 3. Frontend On Vercel
@@ -48,11 +49,17 @@ Set frontend API URL before deploy by adding this snippet before page scripts wh
 
 ```html
 <script>
-  window.TRADEAI_API_URL = "https://your-render-app.onrender.com/api";
+  window.TRADEAI_API_URL = "https://tradeai-export-intelligence-1.onrender.com/api";
 </script>
 ```
 
 Current static deployment is configured in `vercel.json`.
+
+Current frontend domain:
+
+```txt
+https://tradeai-export-intelligence.vercel.app
+```
 
 ## 4. Cloudinary
 
@@ -65,9 +72,20 @@ POST /api/uploads/catalogs
 POST /api/uploads/invoices
 ```
 
-If Cloudinary is not configured, uploads fall back to local `/uploads`.
+In production, Cloudinary must be configured before uploads are accepted. If Cloudinary environment variables are missing, the upload routes fail safely instead of returning local `/uploads` URLs.
 
-## 5. Upstash Redis
+## 5. Master Data Seeding
+
+Before first launch, validate and seed the Phase 1 master data from `backend/`:
+
+```bash
+npm run validate:master
+npm run seed:master
+```
+
+The master seed performs key-based upserts. In production, it is blocked unless `ALLOW_MASTER_SEED=true` is explicitly set for an approved deployment run.
+
+## 6. Upstash Redis
 
 Not wired as production BullMQ yet. Add later:
 
@@ -77,7 +95,7 @@ npm install bullmq ioredis
 
 Then replace `queueService.js` memory queue with Redis-backed jobs.
 
-## 6. Staging Smoke Test
+## 7. Staging Smoke Test
 
 Run the checklist in:
 
