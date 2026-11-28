@@ -858,13 +858,14 @@ if (registerForm) {
 
       loginUser(userData);
       setFormMessage(registerForm, "Registration successful. Redirecting...", "success");
-      if (signupParams.get("plan")?.trim().toLowerCase() === "single_basic_report") {
-        window.location.href = getPagePath("pricing.html");
-        return;
-      }
-
       storage.set(PRIVACY_PENDING_KEY, "true");
-      window.location.href = getPagePath("privacy-policy.html?from=register");
+      const privacyParams = new URLSearchParams({ from: "register" });
+      const plan = query.get("plan");
+      if (plan !== null) {
+        privacyParams.set("next", "pricing");
+        privacyParams.set("plan", plan);
+      }
+      window.location.href = getPagePath(`privacy-policy.html?${privacyParams}`);
     } catch (error) {
       clearSession();
       setFormMessage(registerForm, getAuthFriendlyError(error));
@@ -913,10 +914,11 @@ window.addEventListener("DOMContentLoaded", applyRoleVisibility);
 window.addEventListener("tradeai:auth-change", applyRoleVisibility);
 
 if (privacyConfirmSection && privacyConfirmButton) {
+  const privacyParams = new URLSearchParams(window.location.search);
   const shouldConfirmPrivacy =
     isLoggedIn() &&
     storage.get(PRIVACY_PENDING_KEY) === "true" &&
-    new URLSearchParams(window.location.search).get("from") === "register";
+    privacyParams.get("from") === "register";
 
   if (shouldConfirmPrivacy) {
     privacyConfirmSection.hidden = false;
@@ -924,10 +926,14 @@ if (privacyConfirmSection && privacyConfirmButton) {
   }
 
   privacyConfirmButton.addEventListener("click", () => {
-    const user = getUser();
-
     storage.remove(PRIVACY_PENDING_KEY);
-    window.location.href = getDashboardPath(user?.role);
+    if (privacyParams.get("next") === "pricing") {
+      const plan = privacyParams.get("plan") ?? "";
+      window.location.href = getPagePath("pricing.html?plan=" + encodeURIComponent(plan));
+      return;
+    }
+
+    window.location.href = getDashboardPath(getUser()?.role);
   });
 }
 
