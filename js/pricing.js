@@ -122,7 +122,7 @@
   }
 
   async function handleCheckout(event) {
-    const button = event.target.closest("[data-plan]");
+    const button = event.target.closest('button[data-plan]:not([data-plan="free"])');
     if (!button || button.disabled || !billingApi) return;
 
     event.preventDefault();
@@ -211,30 +211,45 @@
     }
   }
 
-  async function hydrateSingleBasicReport() {
+  async function hydratePlanPrices() {
+    const loadError = "Unable to load the report price. Refresh to try again.";
+    const plans = await withTimeout(billingApi?.plans(), loadError).catch(() => null);
+    const catalogLoaded = Array.isArray(plans);
+    const publishedPrices = new Map();
+    if (catalogLoaded) {
+      for (const plan of plans) {
+        if (Number.isFinite(plan?.priceInr)) publishedPrices.set(plan.id, plan.priceInr);
+      }
+    }
+
     const priceNode = document.querySelector("[data-single-basic-price]");
-    const button = document.querySelector(`[data-plan="${singleBasicReport}"]`);
-    if (!priceNode || !button) return;
-
-    try {
-      const plans = await withTimeout(
-        billingApi.plans(),
-        "Unable to load the report price. Refresh to try again.",
-      );
-      const plan = plans.find(({ id }) => id === singleBasicReport);
-
-      if (!Number.isFinite(plan?.priceInr)) {
+    const reportPrice = publishedPrices.get(singleBasicReport);
+    if (priceNode) {
+      if (!catalogLoaded) {
+        priceNode.textContent = "Price unavailable";
+        window.TradeAI?.toast?.(loadError, "error");
+      } else if (reportPrice === undefined) {
         priceNode.textContent = "Price not published";
         window.TradeAI?.toast?.("Price not published for Single Basic Report.", "info");
+      } else {
+        priceNode.textContent = `Rs. ${reportPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+      }
+    }
+
+    document.querySelectorAll('button[data-plan]:not([data-plan="free"])').forEach((button) => {
+      const plan = button.dataset.plan;
+      if (publishedPrices.has(plan)) {
+        button.disabled = false;
         return;
       }
 
-      priceNode.textContent = `Rs. ${plan.priceInr.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-      button.disabled = false;
-    } catch {
-      priceNode.textContent = "Price unavailable";
-      window.TradeAI?.toast?.("Unable to load the report price. Refresh to try again.", "error");
-    }
+      const link = document.createElement("a");
+      link.className = button.className;
+      link.dataset.plan = plan;
+      link.href = `register.html?plan=${encodeURIComponent(plan)}&source=pricing`;
+      link.textContent = "Register Interest";
+      button.replaceWith(link);
+    });
   }
 
   async function hydrateBillingStatus() {
@@ -250,6 +265,6 @@
   }
 
   document.addEventListener("click", handleCheckout);
-  hydrateSingleBasicReport();
+  hydratePlanPrices();
   hydrateBillingStatus();
 })();

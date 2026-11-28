@@ -388,6 +388,14 @@
         padding: 22px 20px 60px;
       }
 
+      .report-data-note {
+        margin: 0 0 18px;
+      }
+
+      .features a {
+        text-decoration: underline;
+      }
+
       .plans-grid {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -934,10 +942,7 @@
           <span>TradeAI</span>
         </a>
 
-        <nav
-          class="nav"
-          aria-label="Main Navigation"
-        >
+        <nav class="nav" aria-label="Main Navigation">
           <a href="../index.html#features">Features</a>
           <a href="countries.html">Countries</a>
           <a href="corridors.html">Corridors</a>
@@ -956,12 +961,7 @@
             <i class="fa-solid fa-moon" aria-hidden="true"></i>
           </button>
 
-          <a
-            href="login.html"
-            class="login-btn"
-          >
-            Login
-          </a>
+          <a href="login.html" class="login-btn"> Login </a>
 
           <a
             href="register.html?plan=Free&source=pricing-header"
@@ -999,11 +999,7 @@
       <a href="pricing.html">Pricing</a>
       <a href="contact.html">Contact</a>
       <a href="login.html">Login</a>
-      <a
-        href="register.html?plan=Free&source=mobile-menu"
-      >
-        Register
-      </a>
+      <a href="register.html?plan=Free&source=mobile-menu"> Register </a>
     </div>
 
     <main>
@@ -1033,10 +1029,10 @@
           <div class="toggle-copy">
             <h2>Simple pricing for exporters, importers and consultants</h2>
             <p>
-              Each plan unlocks more report previews, saved reports, Copilot usage,
-              document checklist guidance and buyer/supplier discovery. Payments are
-              coming soon; plan buttons currently continue to registration or demo
-              request until checkout is fully verified.
+              Each plan unlocks more report previews, saved reports, Copilot
+              usage,document checklist guidance and buyer/supplier discovery.
+              The Single Basic Report is paid securely via Razorpay; other plans
+              open by registration or invite.
             </p>
           </div>
 
@@ -1056,12 +1052,22 @@
       </section>
 
       <section class="pricing-section" aria-label="TradeAI pricing plans">
+        <p class="report-data-note">
+          Reports are decision-support built from sample data, rule-engine logic
+          and AI. They are not live official customs or tariff data. Verify with
+          official authorities before shipping.
+        </p>
         <div class="plans-grid" id="plansGrid">
           <article class="plan-card" data-plan-card="free">
             <h2 class="plan-name">Free Preview</h2>
-            <p class="plan-audience">For first-time exporters exploring report previews before paying.</p>
+            <p class="plan-audience">
+              For first-time exporters exploring report previews before paying.
+            </p>
             <div class="micro-trust">No credit card required</div>
-            <div class="price"><span class="currency">Rs.</span><span class="amount">0</span><span class="period">/month</span></div>
+            <div class="price">
+              <span class="currency">Rs.</span><span class="amount">0</span
+              ><span class="period">/month</span>
+            </div>
             <div class="annual-note">No credit card required</div>
             <ul class="features">
               <li>Limited export opportunity report previews</li>
@@ -1070,14 +1076,24 @@
               <li>Ask a small number of Copilot questions</li>
               <li>Saved history only within free limits</li>
             </ul>
-            <a class="btn btn-soft" href="register.html?plan=free&source=pricing-static">Start Free Preview</a>
+            <a
+              class="btn btn-soft"
+              href="register.html?plan=free&source=pricing-static"
+              >Start Free Preview</a
+            >
           </article>
 
           <article class="plan-card" data-plan-card="single_basic_report">
             <h2 class="plan-name">Single Basic Report</h2>
-            <p class="plan-audience">For one product-country decision before spending on market entry.</p>
+            <p class="plan-audience">
+              For one product-country decision before spending on market entry.
+            </p>
             <div class="micro-trust">One report</div>
-            <div class="price"><span class="amount" data-single-basic-price role="status">Loading price…</span></div>
+            <div class="price">
+              <span class="amount" data-single-basic-price role="status"
+                >Loading price…</span
+              >
+            </div>
             <div class="annual-note">One-time purchase</div>
             <ul class="features">
               <li>One complete Export Opportunity Report</li>
@@ -1085,33 +1101,78 @@
               <li>Saved report history</li>
               <li>Download access within report limits</li>
               <li>Source, confidence and limitation labels</li>
+              <li>
+                <span
+                  >Full refund if your report isn’t delivered or fails to
+                  generate. Email support within 7 days of payment with your
+                  payment ID.
+                  <a href="terms-and-conditions.html#refunds"
+                    >Refund policy</a
+                  ></span
+                >
+              </li>
             </ul>
-            <button class="btn btn-soft" type="button" data-plan="single_basic_report" disabled>Buy report</button>
+            <button
+              class="btn btn-soft"
+              type="button"
+              data-plan="single_basic_report"
+              disabled
+            >
+              Buy report
+            </button>
           </article>
 
-          <article class="plan-card featured" data-plan-card="detailed_assisted_report">
+          <article
+            class="plan-card featured"
+            data-plan-card="detailed_assisted_report"
+          >
             <div class="popular-tag">Assisted</div>
             <h2 class="plan-name">Detailed Assisted Report</h2>
-            <p class="plan-audience">For SMEs or consultants who need a generated report plus assisted review.</p>
+            <p class="plan-audience">
+              For SMEs or consultants who need a generated report plus assisted
+              review.
+            </p>
             <div class="micro-trust">Manual scope check</div>
-            <div class="price"><span class="currency">Rs.</span><span class="amount">Invite</span><span class="period">/month</span></div>
+            <div class="price">
+              <span class="currency">Rs.</span><span class="amount">Invite</span
+              ><span class="period">/month</span>
+            </div>
             <div class="annual-note">Beta price configured by backend</div>
             <ul class="features">
               <li>Generated report with enhanced action plan</li>
               <li>More comparisons and saved history</li>
               <li>Compliance and logistics review notes</li>
               <li>Manual support follow-up for scope</li>
-              <li>Refund/cancellation handled through support</li>
+              <li>
+                <span
+                  >Full refund if your report isn’t delivered or fails to
+                  generate. Email support within 7 days of payment with your
+                  payment ID.
+                  <a href="terms-and-conditions.html#refunds"
+                    >Refund policy</a
+                  ></span
+                >
+              </li>
             </ul>
-            <a class="btn btn-primary" href="register.html?plan=detailed_assisted_report&source=pricing-static">Register Interest</a>
+            <a
+              class="btn btn-primary"
+              href="register.html?plan=detailed_assisted_report&source=pricing"
+              >Register Interest</a
+            >
           </article>
 
           <article class="plan-card best-value" data-plan-card="monthly_pilot">
             <div class="team-tag">Pilot</div>
             <h2 class="plan-name">Monthly Pilot Plan</h2>
-            <p class="plan-audience">For a controlled small beta group running repeat export evaluations.</p>
+            <p class="plan-audience">
+              For a controlled small beta group running repeat export
+              evaluations.
+            </p>
             <div class="micro-trust">Controlled beta</div>
-            <div class="price"><span class="currency">Rs.</span><span class="amount">Invite</span><span class="period">/month</span></div>
+            <div class="price">
+              <span class="currency">Rs.</span><span class="amount">Invite</span
+              ><span class="period">/month</span>
+            </div>
             <div class="annual-note">Beta price configured by backend</div>
             <ul class="features">
               <li>Higher monthly report limit</li>
@@ -1120,7 +1181,11 @@
               <li>Billing history and support workflow</li>
               <li>No guarantee of live official data unless labelled live</li>
             </ul>
-            <a class="btn btn-dark" href="register.html?plan=monthly_pilot&source=pricing-static">Register Interest</a>
+            <a
+              class="btn btn-dark"
+              href="register.html?plan=monthly_pilot&source=pricing"
+              >Register Interest</a
+            >
           </article>
         </div>
       </section>
@@ -1358,7 +1423,8 @@
       <section class="cta-section">
         <div class="cta-box">
           <h2>
-            Start with export intelligence. Grow with trade opportunity previews.
+            Start with export intelligence. Grow with trade opportunity
+            previews.
           </h2>
           <p>
             TradeAI helps you move from guesswork to data-backed export
@@ -1413,7 +1479,6 @@
           <a href="privacy-policy.html">Privacy Policy</a>
           <a href="terms-and-conditions.html">Terms & Conditions</a>
         </div>
-
       </div>
 
       <div class="copyright">© 2026 TradeAI. All rights reserved.</div>
@@ -1468,6 +1533,7 @@
             "Saved report history",
             "Download access within report limits",
             "Source, confidence and limitation labels",
+            '<span>Full refund if your report isn’t delivered or fails to generate. Email support within 7 days of payment with your payment ID. <a href="terms-and-conditions.html#refunds">Refund policy</a></span>',
           ],
         },
         detailed_assisted_report: {
@@ -1479,7 +1545,7 @@
           yearly: null,
           noteMonthly: "Beta price configured by backend",
           noteYearly: "Annual billing not enabled for this beta offer",
-          buttonText: "Start Test Checkout",
+          buttonText: "Start Checkout",
           buttonClass: "btn-primary",
           badge: "Assisted",
           cardClass: "featured",
@@ -1489,7 +1555,7 @@
             "More comparisons and saved history",
             "Compliance and logistics review notes",
             "Manual support follow-up for scope",
-            "Refund/cancellation handled through support",
+            '<span>Full refund if your report isn’t delivered or fails to generate. Email support within 7 days of payment with your payment ID. <a href="terms-and-conditions.html#refunds">Refund policy</a></span>',
           ],
         },
         monthly_pilot: {
@@ -1501,7 +1567,7 @@
           yearly: null,
           noteMonthly: "Beta price configured by backend",
           noteYearly: "Annual billing not enabled for this beta offer",
-          buttonText: "Start Test Checkout",
+          buttonText: "Start Checkout",
           buttonClass: "btn-dark",
           badge: "Pilot",
           cardClass: "best-value",
@@ -1562,7 +1628,8 @@
 
         if (plan.noteMonthly && safeBillingType === "monthly")
           return plan.noteMonthly;
-        if (plan.noteYearly && safeBillingType === "yearly") return plan.noteYearly;
+        if (plan.noteYearly && safeBillingType === "yearly")
+          return plan.noteYearly;
 
         if (safeBillingType === "yearly") {
           if (plan.yearly === null)
@@ -1618,10 +1685,13 @@
 
             ${trustHtml}
 
-            ${isSingleBasicReport ? `
+            ${
+              isSingleBasicReport
+                ? `
             <div class="price"><span class="amount" data-single-basic-price role="status">Loading price…</span></div>
             <div class="annual-note">One-time purchase</div>
-            ` : `
+            `
+                : `
             <div class="price">
               <span class="currency">₹</span>
               <span class="amount" data-price-for="${plan.name}">
@@ -1635,7 +1705,8 @@
             <div class="annual-note" data-note-for="${plan.name}">
               ${getPlanNote(plan, selectedBilling)}
             </div>
-            `}
+            `
+            }
 
             <ul class="features">
               ${featuresHtml}
@@ -1645,7 +1716,7 @@
               class="btn ${plan.buttonClass} plan-btn"
               type="button"
               data-plan="${plan.key}"
-              ${isSingleBasicReport ? "disabled" : ""}
+              ${plan.key !== "free" ? "disabled" : ""}
             >
               ${plan.buttonText}
             </button>
@@ -1653,8 +1724,6 @@
         `;
           })
           .join("");
-
-        attachPlanButtonEvents();
       }
 
       function updatePrices(billingType) {
@@ -1693,36 +1762,25 @@
         });
       }
 
-      function attachPlanButtonEvents() {
-        document.querySelectorAll(".plan-btn").forEach((button) => {
-          button.addEventListener("click", () => {
-            const planName = button.dataset.plan;
-            const normalizedPlan = String(planName || "").toLowerCase();
-            const encodedPlan = encodeURIComponent(planName);
-            const encodedBilling = encodeURIComponent(selectedBilling);
+      plansGrid.addEventListener("click", (event) => {
+        const action = event.target.closest(".plan-btn[data-plan]");
+        if (!action) return;
 
-            localStorage.setItem("tradeai_selected_plan", planName);
-            localStorage.setItem("tradeai_selected_billing", selectedBilling);
+        const plan = action.dataset.plan;
+        localStorage.setItem("tradeai_selected_plan", plan);
+        localStorage.setItem("tradeai_selected_billing", selectedBilling);
 
-            trackEvent("pricing_plan_click", {
-              plan: planName,
-              billing: selectedBilling,
-              source: "pricing_page",
-            });
-
-            if (normalizedPlan === "free") {
-              window.location.href = `register.html?plan=${encodedPlan}&billing=${encodedBilling}&source=pricing`;
-              return;
-            }
-
-            if (window.TradeAI?.api?.billing) {
-              return;
-            }
-
-            window.location.href = `register.html?plan=${encodedPlan}&billing=${encodedBilling}&source=pricing`;
-          });
+        trackEvent("pricing_plan_click", {
+          plan,
+          billing: selectedBilling,
+          source: "pricing_page",
         });
-      }
+
+        if (plan === "free") {
+          const billing = encodeURIComponent(selectedBilling);
+          window.location.href = `register.html?plan=free&billing=${billing}&source=pricing`;
+        }
+      });
 
       billingButtons.forEach((button) => {
         button.addEventListener("click", () => {
@@ -1758,8 +1816,8 @@
         });
       });
 
-      document.getElementById("currentYear").textContent =
-        new Date().getFullYear();
+      const currentYearEl = document.getElementById("currentYear");
+      if (currentYearEl) currentYearEl.textContent = new Date().getFullYear();
 
       renderPlans();
       updatePrices(selectedBilling);
