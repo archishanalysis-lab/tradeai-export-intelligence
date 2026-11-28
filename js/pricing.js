@@ -1,9 +1,10 @@
 (function () {
   const auth = window.TradeAI?.state?.auth;
   const billingApi = window.TradeAI?.api?.billing;
+  const singleBasicReport = "single_basic_report";
   const validPlans = new Set([
     "free",
-    "single_basic_report",
+    singleBasicReport,
     "detailed_assisted_report",
     "monthly_pilot",
     "single_basic",
@@ -70,7 +71,9 @@
       amount: result.amount,
       currency: result.currency,
       name: "TradeAI",
-      description: `${result.plan} subscription`,
+      description: result.plan === singleBasicReport
+        ? "Single Basic Report"
+        : `${result.plan} subscription`,
       order_id: result.order.id,
       prefill: {
         name: user.name || "",
@@ -120,11 +123,17 @@
 
   async function handleCheckout(event) {
     const button = event.target.closest("[data-plan]");
-    if (!button || !billingApi) return;
+    if (!button || button.disabled || !billingApi) return;
 
     event.preventDefault();
 
+    const isSingleBasicReport = button.dataset.plan === singleBasicReport;
     if (!auth?.isLoggedIn?.()) {
+      if (isSingleBasicReport) {
+        window.location.href = `register.html?plan=${singleBasicReport}`;
+        return;
+      }
+
       window.TradeAI?.toast?.("Login first to activate a plan.", "error");
       window.location.href = "login.html";
       return;
@@ -151,11 +160,17 @@
     try {
       const status = await withTimeout(
         billingApi.status(),
-        "Unable to verify payment readiness. Please register interest and try again later.",
+        isSingleBasicReport
+          ? "Unable to check Razorpay test checkout. Please try again later."
+          : "Unable to verify payment readiness. Please register interest and try again later.",
         10000,
       );
 
       if (!status?.paymentGatewayReady) {
+        if (isSingleBasicReport) {
+          throw new Error("Razorpay test checkout is unavailable. Contact support or try again later.");
+        }
+
         window.TradeAI?.toast?.(
           "Payments are not live yet. Register interest and the TradeAI team will follow up.",
           "info",
@@ -176,6 +191,8 @@
 
       if (result.provider === "razorpay" && result.order && result.keyId) {
         await openRazorpayCheckout(result);
+      } else if (isSingleBasicReport) {
+        throw new Error(result.message || "Razorpay test checkout is unavailable. Please try again later.");
       } else {
         window.TradeAI?.toast?.(
           result.message || "Checkout is ready for payment gateway integration.",
@@ -194,6 +211,32 @@
     }
   }
 
+  async function hydrateSingleBasicReport() {
+    const priceNode = document.querySelector("[data-single-basic-price]");
+    const button = document.querySelector(`[data-plan="${singleBasicReport}"]`);
+    if (!priceNode || !button) return;
+
+    try {
+      const plans = await withTimeout(
+        billingApi.plans(),
+        "Unable to load the report price. Refresh to try again.",
+      );
+      const plan = plans.find(({ id }) => id === singleBasicReport);
+
+      if (!Number.isFinite(plan?.priceInr)) {
+        priceNode.textContent = "Price not published";
+        window.TradeAI?.toast?.("Price not published for Single Basic Report.", "info");
+        return;
+      }
+
+      priceNode.textContent = `Rs. ${plan.priceInr.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+      button.disabled = false;
+    } catch {
+      priceNode.textContent = "Price unavailable";
+      window.TradeAI?.toast?.("Unable to load the report price. Refresh to try again.", "error");
+    }
+  }
+
   async function hydrateBillingStatus() {
     const statusNode = document.querySelector("[data-billing-status]");
     if (!statusNode || !billingApi || !auth?.isLoggedIn?.()) return;
@@ -207,5 +250,6 @@
   }
 
   document.addEventListener("click", handleCheckout);
+  hydrateSingleBasicReport();
   hydrateBillingStatus();
 })();

@@ -50,6 +50,12 @@
    * Billing API helpers for subscription status, checkout and Razorpay verification.
    */
   const billingApi = {
+    plans() {
+      return withBillingErrorContext("Billing plans", () =>
+        request("/billing/plans"),
+      );
+    },
+
     status() {
       return withBillingErrorContext("Billing status", () =>
         request("/billing/status"),

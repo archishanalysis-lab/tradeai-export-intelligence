@@ -8,7 +8,7 @@ import crypto from "crypto";
 
 const parseConfigPrice = (name, fallback = null) => {
     const raw = process.env[name];
-    if (raw === undefined || raw === "") return fallback;
+    if (!raw?.trim()) return fallback;
     const parsed = Number(raw);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 };
@@ -30,7 +30,9 @@ const planCatalog = {
         name: "Single Basic Report",
         betaOffer: "Single Basic Report",
         buyerUnlocks: 0,
-        priceMonthly: parseConfigPrice("TRADEAI_BETA_SINGLE_BASIC_REPORT_PRICE_INR"),
+        get priceMonthly() {
+            return parseConfigPrice("TRADEAI_BETA_SINGLE_BASIC_REPORT_PRICE_INR");
+        },
         priceYearly: null,
         productLimit: 5,
         inquiryLimit: 10,
@@ -42,7 +44,9 @@ const planCatalog = {
         name: "Detailed Assisted Report",
         betaOffer: "Detailed Assisted Report",
         buyerUnlocks: 0,
-        priceMonthly: parseConfigPrice("TRADEAI_BETA_DETAILED_ASSISTED_REPORT_PRICE_INR"),
+        get priceMonthly() {
+            return parseConfigPrice("TRADEAI_BETA_DETAILED_ASSISTED_REPORT_PRICE_INR");
+        },
         priceYearly: null,
         productLimit: 10,
         inquiryLimit: 20,
@@ -54,7 +58,9 @@ const planCatalog = {
         name: "Monthly Pilot Plan",
         betaOffer: "Monthly Pilot Plan",
         buyerUnlocks: 25,
-        priceMonthly: parseConfigPrice("TRADEAI_BETA_MONTHLY_PILOT_PRICE_INR"),
+        get priceMonthly() {
+            return parseConfigPrice("TRADEAI_BETA_MONTHLY_PILOT_PRICE_INR");
+        },
         priceYearly: null,
         productLimit: 20,
         inquiryLimit: 50,
@@ -101,6 +107,14 @@ planCatalog.ai_insights = planCatalog.pro;
 planCatalog.ai_pro = planCatalog.pro;
 
 const betaPaidPlans = new Set(["single_basic_report", "detailed_assisted_report", "monthly_pilot"]);
+
+const getBillingPlans = (_req, res) => {
+    res.json(Array.from(betaPaidPlans, (id) => {
+        const { name, priceMonthly } = planCatalog[id];
+
+        return { id, name, priceInr: priceMonthly, currency: "INR", billingType: "one_time" };
+    }));
+};
 
 const getRequestIp = (req) => req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.ip || "";
 
@@ -732,6 +746,7 @@ const handleRazorpayWebhook = async (req, res, next) => {
 export {
     cancelSubscription,
     createCheckoutSession,
+    getBillingPlans,
     getBillingStatus,
     getPaymentHistory,
     handleRazorpayWebhook,

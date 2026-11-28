@@ -18,4 +18,4 @@ Then Stage 2: Razorpay Subscriptions + UPI AutoPay, period-end enforcement, in-a
 ## Task entries
 | Date | Engineer | Task | Verdict | Files | Next |
 |---|---|---|---|---|---|
-| 2026-11-28 | Codex | Step 1: public plans endpoint + price on pricing page + pay button | Assigned | billingController.js, billingRoutes.js, billingApi.js, pricing.js, pages/pricing.html | Founder sets price in backend/.env, runs manual test, pastes reply |
+| 2026-11-28 | Codex | Step 1: public plans endpoint + price on pricing page + pay button | Accept (pending founder manual test). Real diff 86 lines; verify/webhook/HMAC unchanged; no hardcoded price. Branch codex/single-basic-report-checkout | billingController.js, billingRoutes.js, billingApi.js, pricing.js, pages/pricing.html | Founder: manual test + commit. Cursor: remove 'payments coming soon' line |

@@ -1077,8 +1077,8 @@
             <h2 class="plan-name">Single Basic Report</h2>
             <p class="plan-audience">For one product-country decision before spending on market entry.</p>
             <div class="micro-trust">One report</div>
-            <div class="price"><span class="currency">Rs.</span><span class="amount">Invite</span><span class="period">/month</span></div>
-            <div class="annual-note">Beta price configured by backend</div>
+            <div class="price"><span class="amount" data-single-basic-price role="status">Loading price…</span></div>
+            <div class="annual-note">One-time purchase</div>
             <ul class="features">
               <li>One complete Export Opportunity Report</li>
               <li>Up to 3 candidate country comparisons</li>
@@ -1086,7 +1086,7 @@
               <li>Download access within report limits</li>
               <li>Source, confidence and limitation labels</li>
             </ul>
-            <a class="btn btn-soft" href="register.html?plan=single_basic_report&source=pricing-static">Register Interest</a>
+            <button class="btn btn-soft" type="button" data-plan="single_basic_report" disabled>Buy report</button>
           </article>
 
           <article class="plan-card featured" data-plan-card="detailed_assisted_report">
@@ -1457,11 +1457,7 @@
           name: "Single Basic Report",
           audience:
             "For one product-country decision before spending on market entry.",
-          monthly: null,
-          yearly: null,
-          noteMonthly: "Beta price configured by backend",
-          noteYearly: "Annual billing not enabled for this beta offer",
-          buttonText: "Start Test Checkout",
+          buttonText: "Buy report",
           buttonClass: "btn-soft",
           badge: "",
           cardClass: "",
@@ -1600,6 +1596,7 @@
       function renderPlans() {
         plansGrid.innerHTML = Object.values(plansData)
           .map((plan) => {
+            const isSingleBasicReport = plan.key === "single_basic_report";
             const badgeHtml = plan.badge
               ? `<div class="${plan.key === "monthly_pilot" ? "team-tag" : "popular-tag"}">${plan.badge}</div>`
               : "";
@@ -1621,6 +1618,10 @@
 
             ${trustHtml}
 
+            ${isSingleBasicReport ? `
+            <div class="price"><span class="amount" data-single-basic-price role="status">Loading price…</span></div>
+            <div class="annual-note">One-time purchase</div>
+            ` : `
             <div class="price">
               <span class="currency">₹</span>
               <span class="amount" data-price-for="${plan.name}">
@@ -1634,6 +1635,7 @@
             <div class="annual-note" data-note-for="${plan.name}">
               ${getPlanNote(plan, selectedBilling)}
             </div>
+            `}
 
             <ul class="features">
               ${featuresHtml}
@@ -1643,6 +1645,7 @@
               class="btn ${plan.buttonClass} plan-btn"
               type="button"
               data-plan="${plan.key}"
+              ${isSingleBasicReport ? "disabled" : ""}
             >
               ${plan.buttonText}
             </button>
