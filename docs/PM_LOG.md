@@ -4,9 +4,9 @@
 1. [x] Publish Single Basic Report price + pay button (Razorpay Orders, test mode)
 2. [x] Test-mode payment verify + webhook (real test payment verified; webhook script 3 PASS; merged to main 28 Nov)
 3. [x] Persist signup plan/source/country/product (merged + pushed to main 29 Nov)
-4. [ ] Refund + data-source disclaimers - IN PROGRESS (branch codex/disclaimers)
+4. [x] Refund + data-source disclaimers (merged + pushed 29 Nov, 72d2a1c)
 5. [ ] Manual GST invoice process
-6. [ ] Funnel analytics events (register_success, report_generated, checkout_started, payment_verified)
+6. [ ] Funnel analytics events - IN PROGRESS (branch codex/funnel-events) (register_success, report_generated, checkout_started, payment_verified)
 7. [ ] Receipt email (one provider)
 8. [ ] Customer interviews (founder, no code)
 
@@ -16,6 +16,10 @@ Then Stage 2: Razorpay Subscriptions + UPI AutoPay, period-end enforcement, in-a
 - 2026-11-28: 30-day test, budget ₹25,000. ChatGPT Plus (not Pro) + top-up credits only if blocked. Keep 9 markets; lead marketing with UAE + Kenya. YouTube faceless channel (AI avatar intro/outro + animations) for East Africa; Udemy deferred to month 2.
 
 - 2026-11-29: Team = Codex on ChatGPT Plus only. No Cursor. One task at a time, kept small for Plus limits. Step 4 moved to Codex.
+
+- 2026-11-29: Vercel (frontend) and Render (backend) both auto-deploy from main. Every push to main is live. Razorpay keys on Render must stay rzp_test_ until launch.
+
+- 2026-11-29: Render env has NO Razorpay keys, NO TRADEAI_BETA_* price, NO OPENAI_API_KEY. Live pricing = 'Price not published', checkout off. Next: founder adds rzp_test_ keys + price 799 + webhook secret for a live test-mode run. Backend blocks rzp_live_ unless RAZORPAY_ALLOW_LIVE=true.
 
 ## Task entries
 | Date | Engineer | Task | Verdict | Files | Next |
@@ -27,3 +31,18 @@ Then Stage 2: Razorpay Subscriptions + UPI AutoPay, period-end enforcement, in-a
 | 2026-11-29 | Codex | Step 3 fix-up: privacy step for all signups, plan via next=pricing (literal only) | Accept (PM read diff: 16+/10- in js/auth.js only, no hardcoded plan, no open redirect). Pending founder manual test | js/auth.js | Founder: 4-step test, commit, merge to main. Cursor: step 4 refund + data-source lines (founder confirms refund rule) |
 | 2026-11-29 | Codex | Step 4: refund rule (terms #refunds) + data-source line on pricing and report | Accept (PM read diff: 40+/2- in 3 HTML files, honest wording, labels kept). Founder must confirm support@tradeai.com is a real inbox | pricing.html, export-opportunity-report.html, terms-and-conditions.html | Founder: 375px test, commit, merge. Next Codex: step 6 (analytics.js not loaded on register/pricing/report, so existing checkout events are dropped) |
 | 2026-11-29 | Codex | Step 4 fix-up: checkout only for plans with published priceInr, others Register Interest; founder hand-fixed #currentYear crash + 'payments coming soon' copy | Accept (PM read diff; data-driven via /billing/plans; Prettier reformat churn in pricing.html from format-on-save, harmless). Typo 'usage,document' to fix | js/pricing.js, pages/pricing.html | Founder: test backend on/off, commit Step 4, merge, start step 6 |
+| 2026-11-29 | PM | Review of 28-29 Nov + live site check (375px) | Steps 1-4 done and on main. Step 6 branch codex/funnel-events has NO real change yet: 5 files show ~4000-line CRLF-only churn. Live site: guest-gate modal blocks first visit and re-appears on preview submit; 'Basmati rice' scored as 'General goods'; Comtrade 'Not available' on live; pricing still 'Price not published', 'Invite /month', and importer/consultant/China copy | — | Founder: `git checkout -- .` on funnel-events (keep PM_LOG), set Render test env. Codex: step 6a (analytics.js on pricing/register/report + 4 events), then frontend fix-up task |
+
+## 2026-11-29 · Morning brief
+- Done yesterday (28-29 Nov): Steps 1-4 committed and on main (52fe0ed, cb400da, d64355e, 69cb7af, 72d2a1c). No new commits since 72d2a1c (01:01 IST).
+- Current step: 6 (funnel analytics), on branch codex/funnel-events. Not started: the 4 modified files (pricing.js, pricing.html, export-opportunity-report.html, terms-and-conditions.html) are CRLF-only churn (0 real lines with --ignore-cr-at-eol). Only real uncommitted change: this PM_LOG.
+- No open Codex task awaiting verdict. No red flags in the 36h diffs (no .env tracked, no keys, verify/webhook HMAC untouched).
+- Next task: Codex step 6a. Load analytics.js on register/pricing/report pages and fire register_success, report_generated, checkout_started, payment_verified. Files: pages/register.html, pages/pricing.html, pages/export-opportunity-report.html, js/auth.js, js/pricing.js.
+- Founder first: `git checkout -- js/pricing.js pages/` then commit PM_LOG.
+- Weekly review: planned week 1 = steps 1-4; accepted = steps 1-4 (on plan). Next week: 6, then 5 (GST manual process), 7 (receipt email), Render test-mode env + one live test payment, start 5 customer interviews (step 8).
+
+## 2026-11-29 · Morning brief (re-run 12:03 IST)
+- Done since 06:16 brief: nothing. No new commits after 72d2a1c; branch still codex/funnel-events.
+- Uncommitted: 4 files still CRLF-only churn (0 real lines with --ignore-cr-at-eol); PM_LOG has real uncommitted edits. Untracked PM_BRIEF_TODAY.md.
+- Step 6a not yet pasted to Codex; analytics.js still not loaded on register/pricing/report. No open task awaiting verdict. No new red flags.
+- Next task: unchanged, Codex step 6a (same prompt as 06:16 brief).
