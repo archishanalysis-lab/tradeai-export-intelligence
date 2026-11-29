@@ -2748,3 +2748,46 @@ body:has(.reports-header) .section-head {
     min-width: 0;
   }
 }
+
+.landing-hero-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 160px) auto;
+  align-items: end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.landing-hero .landing-field label {
+  color: #dbe5f1;
+}
+
+.landing-hero .landing-hero-status {
+  min-height: 0;
+}
+
+.landing-hero-status:not(:empty) {
+  margin-top: 8px;
+}
+
+.landing-hero-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.landing-hero-examples button {
+  min-height: 44px;
+  padding: 8px 12px;
+}
+
+.landing-hero .landing-hero-trust {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+@media (max-width: 600px) {
+  .landing-hero-search {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

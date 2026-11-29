@@ -530,26 +530,75 @@
               data-i18n-skip
               >Country Fit</span
             >
-            <h1 id="heroHeading">
-              Find the best export country for your product.
-            </h1>
+            <h1 id="heroHeading">Find your best export market in 10 minutes.</h1>
             <p>
-              Enter your product and HS code to get a country-fit preview,
-              demand signal, document guidance, and export opportunity direction
-              for selected focus markets.
+              Type your product. TradeAI compares your target countries and tells you where to start, which documents you need, and how to get paid safely.
             </p>
-            <div class="hero-actions">
-              <a class="landing-primary" href="#country-fit"
-                >Generate Free Country-Fit Preview</a
-              >
-              <a
-                class="landing-secondary"
-                href="pages/export-opportunity-report.html"
-                >View Sample Export Report</a
-              >
+            <div class="landing-hero-search">
+              <div class="landing-field">
+                <label for="landingProductName">Product name</label>
+                <input
+                  id="landingProductName"
+                  form="landingCountryFitForm"
+                  name="productName"
+                  required
+                  placeholder="Example: Turmeric powder"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="landing-field">
+                <label for="landingHsCode"
+                  >HS code <span class="table-subtext">(optional)</span></label
+                >
+                <input
+                  id="landingHsCode"
+                  form="landingCountryFitForm"
+                  name="hsCode"
+                  inputmode="numeric"
+                  pattern="[0-9]{2,10}"
+                  maxlength="10"
+                  placeholder="Example: 0910"
+                />
+              </div>
+              <button
+                id="landingCountryFitSubmit"
+                class="landing-primary"
+                type="submit"
+                form="landingCountryFitForm"
+              >See my best market</button>
             </div>
+            <div id="landingCountryFitStatus" class="country-fit-status landing-hero-status" aria-live="polite"></div>
+            <div class="landing-hero-examples" aria-label="Example products">
+              <button type="button" class="landing-secondary" data-example-product="Basmati rice">Basmati rice → UAE</button>
+              <button type="button" class="landing-secondary" data-example-product="Turmeric">Turmeric → Kenya</button>
+              <button type="button" class="landing-secondary" data-example-product="Cotton towels">Cotton towels → Saudi Arabia</button>
+            </div>
+            <p class="landing-hero-trust">
+              Free preview, no card · Every result shows its source · Refund if the report fails to generate
+            </p>
           </div>
         </div>
+        <script>
+          (() => {
+            const hero = document.querySelector(".landing-hero");
+            const product = document.getElementById("landingProductName");
+            const submit = document.getElementById("landingCountryFitSubmit");
+            const submitLabel = submit.textContent;
+
+            hero.querySelectorAll("[data-example-product]").forEach((chip) => {
+              chip.addEventListener("click", () => {
+                product.value = chip.dataset.exampleProduct;
+              });
+            });
+
+            // Keep the hero label when the shared preview handler resets the button.
+            new MutationObserver(() => {
+              if (!submit.disabled && submit.textContent !== submitLabel) {
+                submit.textContent = submitLabel;
+              }
+            }).observe(submit, { childList: true });
+          })();
+        </script>
       </section>
 
       <section
@@ -576,29 +625,6 @@
           </div>
 
           <form id="landingCountryFitForm" class="country-fit-form" novalidate>
-            <div class="landing-field">
-              <label for="landingProductName">Product name</label>
-              <input
-                id="landingProductName"
-                name="productName"
-                required
-                placeholder="Example: Turmeric powder"
-                autocomplete="off"
-              />
-            </div>
-            <div class="landing-field">
-              <label for="landingHsCode"
-                >HS code <span class="table-subtext">(optional)</span></label
-              >
-              <input
-                id="landingHsCode"
-                name="hsCode"
-                inputmode="numeric"
-                pattern="[0-9]{2,10}"
-                maxlength="10"
-                placeholder="Example: 0910"
-              />
-            </div>
             <fieldset class="target-country-fieldset">
               <legend>Target countries</legend>
               <div class="country-options">
@@ -670,20 +696,6 @@
                 >
               </div>
             </fieldset>
-            <button
-              id="landingCountryFitSubmit"
-              class="landing-primary"
-              type="submit"
-            >
-              Generate Free Country-Fit Preview
-            </button>
-            <p
-              id="landingCountryFitStatus"
-              class="country-fit-status"
-              aria-live="polite"
-            >
-              Source labels are shown with every result.
-            </p>
           </form>
         </div>
       </section>

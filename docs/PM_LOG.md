@@ -5,12 +5,44 @@
 2. [x] Test-mode payment verify + webhook (real test payment verified; webhook script 3 PASS; merged to main 28 Nov)
 3. [x] Persist signup plan/source/country/product (merged + pushed to main 29 Nov)
 4. [x] Refund + data-source disclaimers (merged + pushed 29 Nov, 72d2a1c)
-5. [ ] Manual GST invoice process
+5. [x] Manual receipt process (Claude Doc 'TradeAI Payment Receipt Template'; not GST-registered, so receipt not tax invoice)
 6. [x] Funnel analytics events (6a accepted 29 Nov after founder browser test; branch codex/funnel-events) (register_success, report_generated, checkout_started, payment_verified)
 7. [ ] Receipt email (one provider)
 8. [ ] Customer interviews (founder, no code)
 
 Then Stage 2: Razorpay Subscriptions + UPI AutoPay, period-end enforcement, in-app GST invoices, PDF export, data-driven expansion beyond Phase 1, real buyer leads, API smoke tests + CI.
+
+## December 2026 plan (Wed = 2 Dec)
+| Day | Codex | Founder | Claude |
+|---|---|---|---|
+| 29-30 Nov | Step 6 funnel events | git cleanup, trademark search, Udyam | Review step 6 |
+| Tue 1 Dec | Polish 1: hero search bar + no guest popup on homepage | Domain, IEC, Razorpay live KYC application | Review; video 1 script (Kenya) |
+| Wed 2 Dec | Polish 2: preview result + country chips | Buy HeyGen Creator 1 month ONLY if script ready; cancel auto-renew | Review |
+| Thu 3 Dec | Polish 3: pricing page cleanup | Render: rzp_test_ keys + price 799 + webhook secret; live test payment | Check payment end to end |
+| 4-6 Dec | Step 7 receipt email (or keep manual) | Check 3 sample reports vs DGFT; record video 1 | Help verify |
+| 7-15 Dec | Fixes only | File trademark (after Udyam); live keys after Razorpay approval; soft launch | Marketing pages, video 2-3 scripts |
+| 15-31 Dec | Fixes only | 20 exporter calls; ads from 15 Dec | Funnel numbers |
+| 31 Dec | - | Go / pivot / drop decision | Write review |
+
+Go/pivot/drop by 31 Dec: Continue = 20+ conversations, 5+ strangers paid 799, 2+ asked for more. Pivot = they value help but won't pay for software (sell assisted service / narrow to UAE). Drop = fewer than 2 strangers pay after the empty-data fix.
+
+## December budget (cap Rs 25,000)
+| Item | Rs | When | Note |
+|---|---|---|---|
+| ChatGPT Plus (Codex) | 1,999 | running | engineer |
+| Claude Pro | 2,400 | running | PM, reviews, scripts, design |
+| HeyGen Creator, 1 month | ~2,500 | 2 Dec | only if script ready; cancel auto-renew |
+| Domain | ~800 | 1 Dec | |
+| Udyam | 0 | 30 Nov | |
+| IEC | 500 | 1 Dec | Razorpay business proof |
+| Trademark TM-A, classes 42 + 35, self-filed | 9,000 | ~10 Dec | own name |
+| Exporter interviews | 2,500 | Dec | |
+| Ads | 3,300 | from 15 Dec | to free preview only |
+| Report data checks | 1,000 | 5-6 Dec | |
+| Buffer | 1,000 | - | Razorpay fees |
+| Total | ~24,999 | | Codex top-up only if blocked, taken from ads |
+
+Tool split: Codex = code tasks only (1/day, new chat each). ChatGPT = thumbnails, Hindi checks, call practice. Claude = PM, diff reviews, research, scripts, docs, design. No Kling (Higgsfield covers B-roll).
 
 ## Founder checklist: legal + business setup (no code)
 Not legal advice; confirm with a CA / trademark agent.
@@ -83,3 +115,5 @@ Not legal advice; confirm with a CA / trademark agent.
 | 2026-11-29 | Codex | Step 6a final | Accept. Founder ran browser test with local backend: events POST 202, all 4 events confirmed by founder. Line endings restored to LF (clean 25+/11-) | same 5 files | Founder: commit, merge to main, push. Step 5 = founder-only (GST answers + one hand-made invoice). Next Codex: .gitattributes to stop CRLF churn, then step 7 once email provider chosen |
 | 2026-11-29 | Codex | .gitattributes (LF default, binaries, CRLF for .bat/.cmd/.ps1) | Accept (PM read file: 20 LF lines, exactly as specified, no other files touched). Index already all LF, so renormalize stages nothing extra. 140 working copies still CRLF/mixed on disk but git now treats them as clean; VS Code LF check dropped. Done on main, not a branch (harmless). Step 6a confirmed merged + pushed (origin/main 296efb5) | .gitattributes | Founder: renormalize check, commit + push. Step 5: founder makes receipt TAI-0001. Next Codex: step 7 receipt email once provider chosen |
 | 2026-11-29 | PM | Step 5 receipt template (Claude Doc: TradeAI Payment Receipt Template, no-GST receipt + register). Step 7 task written (Resend). Stage 2 track opened: S2-1 API smoke test script | — | docs only | Founder: TAI-0001 for a test payment; paste Step 7 (Track A) and S2-1 (Track B) |
+| 2026-11-29 | PM | Homepage polish mockup (same theme) + December plan/budget + HeyGen over Kling | Step 5 marked done (manual receipt template). Queue: step 6, then polish 1-3 | docs/PM_LOG.md | Founder: paste step 6 to Codex |
+| 2026-11-29 | Codex | Polish 1: hero search bar + no guest popup on landing (PM read working-tree diff before Codex reply) | Accept with small fixes, pending founder manual test. Scoped to 3 files; popup removed only on landing via body.landing-page; protected-page gate kept. Nits: example chips say '-> UAE' but only fill product; 'View sample report' link dropped; inline script + MutationObserver to keep button label. Changes sit uncommitted on codex/receipt-email: move to codex/hero-polish | index.html, js/access-control.js, css/main.css | Founder: switch branch, test, commit, merge. Then receipt email (main worktree) + smoke test (EX-IM-stage2 worktree) in parallel |

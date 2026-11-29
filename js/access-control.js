@@ -31,7 +31,6 @@
     sme: "dashboard.html",
     admin: "admin-panel.html",
   };
-  const PROMPT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
   const GUEST_PREVIEW_PROMPT_MS = 10 * 1000;
   const PROTECTED_PAGES = new Set([
     "setting.html",
@@ -67,6 +66,10 @@
 
   function isLoggedIn() {
     return Boolean(auth?.isLoggedIn?.());
+  }
+
+  function isLandingPage() {
+    return document.body.classList.contains("landing-page");
   }
 
   function getPagePrefix() {
@@ -147,11 +150,6 @@
     setSessionValue(PROMPT_SEEN_KEY, String(Date.now()));
   }
 
-  function hasRecentlySeenPrompt() {
-    const seenAt = Number(getSessionValue(PROMPT_SEEN_KEY));
-    return Number.isFinite(seenAt) && Date.now() - seenAt < PROMPT_COOLDOWN_MS;
-  }
-
   function hasAccess(requiredPlan) {
     if (!requiredPlan || requiredPlan === "free") return true;
     if (requiredPlan === "paid") return isPaidUser();
@@ -183,6 +181,8 @@
   }
 
   function openAccessModal(options = {}) {
+    if (isLandingPage() && !isLoggedIn()) return;
+
     const existing = document.querySelector(".access-modal-backdrop");
     if (existing) return;
 
@@ -339,6 +339,8 @@
   }
 
   function scheduleGuestPreviewPrompt(title) {
+    if (isLandingPage()) return;
+
     window.clearTimeout(guestPreviewTimer);
     guestPreviewTimer = window.setTimeout(() => {
       if (isLoggedIn()) return;
@@ -430,7 +432,7 @@
         const targetUrl = new URL(link.href, window.location.href);
         const targetPage = targetUrl.pathname.split("/").pop()?.toLowerCase();
         if (targetUrl.origin === window.location.origin && PROTECTED_PAGES.has(targetPage)) {
-          gateAuth(event);
+          if (!isLandingPage()) gateAuth(event);
           return;
         }
       }
@@ -498,29 +500,6 @@
     });
   }
 
-  function scheduleVisitorPrompt() {
-    const isLandingPage =
-      window.location.pathname.endsWith("/") ||
-      window.location.pathname.endsWith("index.html") ||
-      window.location.pathname.split("/").pop() === "";
-
-    if (
-      !isLandingPage ||
-      isLoggedIn() ||
-      getSessionValue(CHOICE_KEY) ||
-      hasRecentlySeenPrompt()
-    ) {
-      return;
-    }
-
-    window.setTimeout(() => {
-      if (!isLoggedIn() && !getSessionValue(CHOICE_KEY) && !hasRecentlySeenPrompt()) {
-        markPromptSeen();
-        openAccessModal();
-      }
-    }, 250);
-  }
-
   async function hydratePlan() {
     if (!isLoggedIn() || !window.TradeAI?.api?.billing?.status) return;
 
@@ -541,7 +520,6 @@
     markGuestExperience();
     syncPublicAuthActions();
     hydratePlan();
-    scheduleVisitorPrompt();
   });
 
   window.TradeAI.access = {
