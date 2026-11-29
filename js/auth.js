@@ -858,6 +858,14 @@ if (registerForm) {
 
       loginUser(userData);
       setFormMessage(registerForm, "Registration successful. Redirecting...", "success");
+      const signupContext = Object.fromEntries(
+        ["plan", "source", "country"].map((key) => {
+          const value = signupParams.get(key)?.trim();
+          return [key, /^[A-Za-z][A-Za-z0-9_-]{0,59}$/.test(value || "") ? value : null];
+        }),
+      );
+      window.TradeAI?.analytics?.track?.("register_success", signupContext);
+      await window.TradeAI?.analytics?.flush?.();
       storage.set(PRIVACY_PENDING_KEY, "true");
       const privacyParams = new URLSearchParams({ from: "register" });
       const plan = query.get("plan");

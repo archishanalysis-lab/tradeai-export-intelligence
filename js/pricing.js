@@ -86,17 +86,14 @@
             plan: result.plan,
           });
 
-          track("payment_verified", {
-            plan: result.plan,
-            provider: result.provider,
-          });
+          window.TradeAI?.analytics?.track?.("payment_verified", { planId: result.plan });
+          window.TradeAI?.analytics?.flush?.();
           window.TradeAI?.toast?.("Payment successful. Plan activated.");
           window.setTimeout(() => window.location.reload(), 900);
         } catch (error) {
           track("payment_verification_failed", {
             plan: result.plan,
             provider: result.provider,
-            message: error.message,
           });
           window.TradeAI?.toast?.(
             "Payment received but verification failed. Contact support.",
@@ -179,15 +176,12 @@
         return;
       }
 
+      window.TradeAI?.analytics?.track?.("checkout_started", { planId: plan });
+      window.TradeAI?.analytics?.flush?.();
       const result = await withTimeout(
         billingApi.checkout(plan),
         "Checkout is taking too long. Please try again.",
       );
-
-      track("checkout_started", {
-        plan: result.plan,
-        provider: result.provider,
-      });
 
       if (result.provider === "razorpay" && result.order && result.keyId) {
         await openRazorpayCheckout(result);
@@ -201,7 +195,6 @@
     } catch (error) {
       track("checkout_failed", {
         plan,
-        message: error.message,
       });
       window.TradeAI?.toast?.(error.message, "error");
     } finally {

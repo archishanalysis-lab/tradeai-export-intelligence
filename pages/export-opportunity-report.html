@@ -1253,6 +1253,7 @@
     <script src="../js/state/authState.js" defer></script>
     <script src="../js/config.js" defer></script>
     <script src="../js/api.js" defer></script>
+    <script src="../js/analytics.js" defer></script>
     <script src="../js/api/reportApi.js" defer></script>
     <script src="../js/theme.js" defer></script>
     <script src="../js/access-control.js" defer></script>
@@ -1509,6 +1510,15 @@
 
           try {
             var response = await window.TradeAI.api.reports.createOpportunity(payload);
+            if (response.success) {
+              var report = response.report;
+              window.TradeAI?.analytics?.track?.("report_generated", {
+                mode: report?.sourceType,
+                country: payload.country,
+                ...(report?.hsCode && { hsCode: report.hsCode }),
+              });
+              window.TradeAI?.analytics?.flush?.();
+            }
             renderReport(payload, response);
 
             if (!hasAuthenticatedSession()) {

@@ -6,11 +6,37 @@
 3. [x] Persist signup plan/source/country/product (merged + pushed to main 29 Nov)
 4. [x] Refund + data-source disclaimers (merged + pushed 29 Nov, 72d2a1c)
 5. [ ] Manual GST invoice process
-6. [ ] Funnel analytics events - IN PROGRESS (branch codex/funnel-events) (register_success, report_generated, checkout_started, payment_verified)
+6. [x] Funnel analytics events (6a accepted 29 Nov after founder browser test; branch codex/funnel-events) (register_success, report_generated, checkout_started, payment_verified)
 7. [ ] Receipt email (one provider)
 8. [ ] Customer interviews (founder, no code)
 
 Then Stage 2: Razorpay Subscriptions + UPI AutoPay, period-end enforcement, in-app GST invoices, PDF export, data-driven expansion beyond Phase 1, real buyer leads, API smoke tests + CI.
+
+## Founder checklist: legal + business setup (no code)
+Not legal advice; confirm with a CA / trademark agent.
+
+### This week (before live payments)
+- [ ] Search 'TradeAI' on IP India public trademark search (classes 42, 35). If taken, pick a distinctive name NOW, before launch
+- [ ] Buy own domain (e.g. .in) and point Vercel to it
+- [ ] Udyam (MSME) registration: free, PAN + Aadhaar
+- [ ] IEC from DGFT (~Rs 500); also counts as Razorpay business proof
+- [ ] Razorpay live activation as Individual/Unregistered: PAN, Aadhaar, video KYC, 2 docs (Udyam + IEC), bank account in own name
+- [ ] File trademark TM-A in OWN name as individual: classes 42 + 35 (Rs 4,500/class govt fee). Use TM until registered
+- [ ] Do NOT use friend's trademark. If friend already holds the wanted name: signed assignment deed to founder
+- [ ] Ask CA: voluntary GST registration? (mandatory only above Rs 20 lakh services turnover). No GST charged on invoices until registered
+- [ ] Terms + privacy pages show seller's real name and address
+
+### Ownership hygiene (ongoing)
+- [ ] GitHub repo private; all accounts (GitHub, Vercel, Render, Atlas, Razorpay, domain, YouTube, email) in founder's name, no shared logins
+- [ ] Anyone who helps signs a 1-page IP assignment + NDA
+- [ ] No patent filing now: idea/software/business method excluded under Patents Act s.3(k). Protection = copyright (automatic), trade secrets, trademark, speed
+
+### After Level 1 has steady paying customers
+- [ ] Incorporate Private Limited (founder majority)
+- [ ] Assign trademark + code to the company by deed
+- [ ] DPIIT Startup India recognition
+- [ ] New Razorpay account + fresh KYC under company PAN (Razorpay can't change PAN on an existing account)
+- [ ] Patent agent only if a genuinely technical invention emerges
 
 ## Decisions
 - 2026-11-28: 30-day test, budget ₹25,000. ChatGPT Plus (not Pro) + top-up credits only if blocked. Keep 9 markets; lead marketing with UAE + Kenya. YouTube faceless channel (AI avatar intro/outro + animations) for East Africa; Udemy deferred to month 2.
@@ -46,3 +72,7 @@ Then Stage 2: Razorpay Subscriptions + UPI AutoPay, period-end enforcement, in-a
 - Uncommitted: 4 files still CRLF-only churn (0 real lines with --ignore-cr-at-eol); PM_LOG has real uncommitted edits. Untracked PM_BRIEF_TODAY.md.
 - Step 6a not yet pasted to Codex; analytics.js still not loaded on register/pricing/report. No open task awaiting verdict. No new red flags.
 - Next task: unchanged, Codex step 6a (same prompt as 06:16 brief).
+
+| 2026-11-29 | Codex | Step 6a: load analytics.js on register/pricing/report; register_success, report_generated, checkout_started, payment_verified | Accept with fixes (PM read diff: real change 25+/11- in the 5 allowed files; events guarded, no PII, payment verify/HMAC untouched; payment_verified only after verify success). Fix: Codex claimed line endings preserved but all 5 files went LF→CRLF (5109/5095 raw churn; register.html mixed). Also added api.js to register.html (needed for flush; accepted) and dropped error.message from failure events (privacy-positive, accepted) | js/auth.js, js/pricing.js, pages/register.html, pages/pricing.html, pages/export-opportunity-report.html | Founder: convert 5 files back to LF, run manual test, commit. Next: step 5 (manual GST invoice process) |
+| 2026-11-29 | PM | Legal/business setup advice: no patent (s.3(k)), own trademark not friend's, launch as individual (Udyam + IEC for Razorpay), Pvt Ltd after Level 1 | Added founder checklist section | docs/PM_LOG.md | Founder: trademark search + Udyam + IEC + Razorpay live application this week |
+| 2026-11-29 | Codex | Step 6a final | Accept. Founder ran browser test with local backend: events POST 202, all 4 events confirmed by founder. Line endings restored to LF (clean 25+/11-) | same 5 files | Founder: commit, merge to main, push. Step 5 = founder-only (GST answers + one hand-made invoice). Next Codex: .gitattributes to stop CRLF churn, then step 7 once email provider chosen |
